@@ -25,9 +25,9 @@ struct AboutPage: View {
                                 }
                             }
                             Spacer(minLength: 8)
-                            if updates.configured {
-                                Button(updates.updateAvailable ? L("updates.available") : L("updates.check")) { updates.check() }
-                            }
+                            Button(updates.updateAvailable ? L("updates.available") : L("updates.checkButton")) { updates.check() }
+                                .disabled(!updates.configured)
+                                .help(updates.configured ? "" : L("updates.unavailable"))
                         }
                         RowDivider(inset: 0)
                         InfoRow(label: L("app.about.source"), value: "github.com/PoppieHub/XPanel", mono: true) {

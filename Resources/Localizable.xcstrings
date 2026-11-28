@@ -9370,6 +9370,38 @@
         }
       }
     },
+    "updates.checkButton": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить обновления"
+          }
+        }
+      }
+    },
+    "updates.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates work in the version from GitHub Releases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления работают в версии из GitHub Releases"
+          }
+        }
+      }
+    },
     "web.back": {
       "localizations": {
         "en": {

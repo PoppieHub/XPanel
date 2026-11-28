@@ -145,7 +145,7 @@ struct XPanelApp: App {
             }
             CommandGroup(replacing: .appInfo) {
                 Button("app.about") { ui.route = .about }
-                if updates.configured { Button("updates.check") { updates.check() } }
+                Button("updates.check") { updates.check() }.disabled(!updates.configured)
             }
             ServerCommands(ui: ui, store: store, tunnels: tunnels)
             CommandGroup(replacing: .help) {}
