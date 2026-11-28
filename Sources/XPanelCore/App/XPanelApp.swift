@@ -13,12 +13,12 @@ final class AppLock {
 
     func lockIfEnabled(_ enabled: Bool) { if enabled { locked = true } }
 
+    /// Если пароли ещё не открыты — один общий запрос Touch ID и для окна, и для паролей
     func unlock() {
         guard locked, !authenticating else { return }
         authenticating = true
         Task { @MainActor in
             defer { authenticating = false }
-            // Пароли ещё не открыты — один общий запрос и для окна, и для паролей (второе окно Touch ID не появится)
             if Secrets.needsUnlock {
                 if await Secrets.unlock(reason: L("lock.reason.withPasswords")) { locked = false }
                 return
@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (() -> Void)?
     var onScreenLock: (() -> Void)?
     var onActivityChange: ((Bool) -> Void)?
+    var onWake: (() -> Void)?
+    var onVisibilityChange: ((Bool) -> Void)?
     private var observers: [NSObjectProtocol] = []
     private var sigSource: DispatchSourceSignal?
     private var menuObserver: NSObjectProtocol?
@@ -57,12 +59,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// SwiftUI пересобирает строку меню, поэтому «Вид» убираем при каждом её появлении.
+    /// По SIGTERM (pkill, завершение системой) закрываем туннели, а не оставляем висящие ssh.
     func applicationDidFinishLaunching(_ notification: Notification) {
         let ws = NSWorkspace.shared.notificationCenter
         for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             observers.append(ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.onScreenLock?() })
         }
+        observers.append(
+            ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.onWake?() })
         let nc = NotificationCenter.default
+        observers.append(
+            nc.addObserver(forName: NSApplication.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.onVisibilityChange?(NSApp.occlusionState.contains(.visible))
+            })
         observers.append(
             nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.onActivityChange?(true)
@@ -72,13 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.onActivityChange?(false)
             })
         DispatchQueue.main.async { self.removeViewMenu() }
-        // SwiftUI пересобирает строку меню — убираем снова, когда меню появляется
         menuObserver = NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) {
             [weak self] n in
             guard (n.object as? NSMenu) === NSApp.mainMenu else { return }
             DispatchQueue.main.async { self?.removeViewMenu() }
         }
-        // pkill / завершение системой: закрыть туннели, а не оставлять висящие ssh
         signal(SIGTERM, SIG_IGN)
         let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         src.setEventHandler { [weak self] in
@@ -95,22 +103,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 public enum XPanelEntry {
+    /// Демо не трогает настоящие данные, пароли и Touch ID. Восстановление окон AppKit выключено: после обновления
+    /// оно не находит окно SwiftUI, и XPanel запускался без окна (размер и положение окна запоминаются отдельно).
     public static func run() {
-        Askpass.runIfNeeded()  // режим SSH_ASKPASS: отдать пароль и выйти
+        Askpass.runIfNeeded()
         if CommandLine.arguments.dropFirst().first == "--mcp" {
             MCPBridge.run(path: ControlSocket.defaultPath)
             return
         }
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil {
-            // Демо и снимки не трогают настоящие данные, пароли и Touch ID
             AppPaths.support = FileManager.default.temporaryDirectory.appendingPathComponent("xpanel-demo-\(UUID().uuidString)")
             Secrets.memoryOnly = true
             TariffStore.defaults = UserDefaults(suiteName: "xpanel.demo.\(UUID().uuidString)")!
         }
-        // Восстановление окон AppKit привязано к типу содержимого SwiftUI: после обновления оно не находит окно,
-        // и XPanel запускается без окна. Размер и положение окна запоминаются отдельно.
         UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
-        if Snapshot.dir != nil { MainActor.assumeIsolated { Snapshot.run() } }
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == nil { TunnelRegistry.cleanupStaleSync() }
         XPanelApp.main()
     }
@@ -127,14 +133,10 @@ struct XPanelApp: App {
 
     var body: some Scene {
         WindowGroup("XPanel") {
-            mainWindow.toolbar {
-                if updates.configured, ui.route == .about, !lock.locked {
-                    if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
-                    updateToolbar
-                }
-            }
+            mainWindow
         }
         .windowStyle(.hiddenTitleBar)
+        .windowBackgroundDragBehavior(.enabled)
         .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             CommandGroup(replacing: .appSettings) {
@@ -150,24 +152,12 @@ struct XPanelApp: App {
             }
             CommandGroup(replacing: .appInfo) {
                 Button("app.about") { ui.route = .about }
-                if updates.configured { Button("updates.check") { updates.check() } }
+                Button("updates.check") { updates.check() }.disabled(!updates.configured)
             }
             ServerCommands(ui: ui, store: store, tunnels: tunnels)
             CommandGroup(replacing: .help) {}
             CommandGroup(replacing: .toolbar) {}
             CommandGroup(replacing: .sidebar) {}
-        }
-    }
-
-    private var updateToolbar: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                updates.check()
-            } label: {
-                Label("updates.check", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-            }
-            .buttonStyle(.automatic)
-            .help("updates.check")
         }
     }
 
@@ -200,9 +190,10 @@ struct XPanelApp: App {
             }
             let l = lock
             appDelegate.onScreenLock = { MainActor.assumeIsolated { l.lockIfEnabled(theme.requireUnlock) } }
+            appDelegate.onWake = { MainActor.assumeIsolated { t.systemDidWake() } }
+            appDelegate.onVisibilityChange = { visible in MainActor.assumeIsolated { t.windowVisibilityChanged(visible) } }
             appDelegate.onActivityChange = { active in
                 MainActor.assumeIsolated {
-                    t.appActivityChanged(active)
                     if active, l.locked { l.unlock() }
                 }
             }

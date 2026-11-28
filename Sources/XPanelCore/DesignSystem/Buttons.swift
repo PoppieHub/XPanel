@@ -63,7 +63,7 @@ private struct DSButtonBody: View {
         configuration.label
             .font(size == .large ? .system(size: 14, weight: .semibold) : .system(size: 13, weight: .semibold))
             .lineLimit(1)
-            .fixedSize()  // не сжимается: при нехватке места раскладка переносит кнопку
+            .fixedSize()
             .opacity(loading ? 0 : 1)
             .overlay { if loading { DSSpinner(size: size == .large ? 15 : 13) } }
             .foregroundStyle(foreground(k, t))

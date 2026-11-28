@@ -18,7 +18,7 @@ final class ComboModel: ObservableObject {
     var frame: CGRect = .zero
     private var monitor: Any?
 
-    // Клик по пустому месту окна на macOS не снимает фокус с поля — ловим его сами, пока список открыт.
+    /// Клик по пустому месту окна на macOS не снимает фокус с поля — ловим его сами, пока список открыт.
     func watchOutside(_ on: Bool) {
         if on, monitor == nil {
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in
@@ -66,6 +66,7 @@ struct ComboField<T: Hashable>: View {
         return Array(list.prefix(maxRows))
     }
 
+    /// Список закрывается с задержкой: клик по его строке должен успеть сработать
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -120,7 +121,6 @@ struct ComboField<T: Hashable>: View {
                 m.open = true
                 m.highlighted = rows.firstIndex { $0.value == value } ?? 0
             } else {
-                // Задержка: клик по строке списка должен успеть сработать до закрытия
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     if !focused, m.open { commitTyped(); m.open = false }
                 }

@@ -34,15 +34,4 @@ enum TunnelRegistry {
         }
         save([:])
     }
-
-    static func cleanupStale() async {
-        for (pidStr, port) in load() {
-            guard let pid = Int32(pidStr) else { continue }
-            let r = await runTool("/bin/ps", ["-p", pidStr, "-o", "command="])
-            if r.code == 0, r.out.contains("ssh"), r.out.contains("127.0.0.1:\(port):127.0.0.1:") {
-                kill(pid, SIGTERM)
-            }
-        }
-        save([:])
-    }
 }

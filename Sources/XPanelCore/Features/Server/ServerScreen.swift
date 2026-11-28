@@ -10,6 +10,9 @@ struct ServerScreen: View {
     var body: some View {
         Group {
             switch tunnel.state {
+            case .reconnecting,
+                .verifying where tunnel.retryAttempt > 0, .connecting where tunnel.retryAttempt > 0:
+                ConnectingView(title: L("connect.reconnecting"), detail: L("connect.reconnecting.detail"))
             case .idle:
                 IdleView(server: server, onConnect: { tunnel.start() }, onEdit: onEdit)
             case .verifying:

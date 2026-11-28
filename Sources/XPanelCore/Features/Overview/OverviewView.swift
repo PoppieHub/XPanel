@@ -7,10 +7,11 @@ struct OverviewView: View {
     @State private var width: CGFloat = 0
     @State private var ui = OverviewUI()
 
+    /// Только тревожный сигнал: когда Xray работает, состояние и так видно в карточке Xray
+    /// Плитки одним рядом, на узком окне 2×2 — без одинокой плитки в последнем ряду
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: L("overview.title"), subtitle: subtitle) {
-                // Только тревожный сигнал: когда Xray работает, состояние и так видно в карточке Xray
                 if let s = session.status, !s.xrayRunning {
                     Pill(text: s.xrayState.isEmpty ? L("xray.pill.noData") : L("xray.pill.stopped"), color: Tone.danger)
                 }
@@ -18,7 +19,6 @@ struct OverviewView: View {
             DSScroll {
                 if let s = session.status {
                     VStack(alignment: .leading, spacing: Space.gap) {
-                        // Плитки одним рядом, на узком окне 2×2 — без одинокой плитки в последнем ряду
                         LazyVGrid(
                             columns: Array(repeating: GridItem(.flexible(), spacing: Space.gap), count: tileColumns(s)), spacing: Space.gap
                         ) {
@@ -135,6 +135,7 @@ struct OverviewView: View {
         .fixedSize()
     }
 
+    /// Пока действие идёт, набор кнопок не меняется — иначе нажатая исчезнет вместе с индикатором
     private func xray(_ s: ServerStatus) -> some View {
         Card(fillHeight: true) {
             VStack(alignment: .leading, spacing: 12) {
@@ -150,7 +151,6 @@ struct OverviewView: View {
                     Text(s.xrayError).font(Typo.caption).foregroundStyle(Tone.danger).textSelection(.enabled)
                 }
                 if let versions = ui.versions { versionPicker(s, versions) }
-                // Пока действие идёт, набор кнопок не меняется — иначе нажатая исчезнет вместе с индикатором
                 let running = session.isBusy("xray") ? ui.xrayWasRunning : s.xrayRunning
                 WrapStack(spacing: 8) {
                     if running {

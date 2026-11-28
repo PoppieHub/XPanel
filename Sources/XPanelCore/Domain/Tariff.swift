@@ -4,10 +4,13 @@ struct Tariff: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
     var inboundIds: [Int]
-    var limitGB: Double = 0  // 0 — без лимита
-    var days: Int = 0  // 0 — бессрочно
+    /// 0 — без лимита
+    var limitGB: Double = 0
+    /// 0 — бессрочно
+    var days: Int = 0
     var startOnFirstUse = true
-    var limitIp = 0  // 0 — без лимита
+    /// 0 — без лимита
+    var limitIp = 0
     /// Стартовый тариф: название берётся из перевода (следует за языком), пока пользователь его не переименовал
     var starter: Starter?
 

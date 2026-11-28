@@ -87,7 +87,6 @@ final class PanelSession {
 
     func signIn(user: String? = nil, password: String? = nil, otp: String? = nil, remember: Bool = true) async {
         phase = .signingIn
-        // Путь панели: если по «/» ничего нет, узнаём webBasePath у сервера
         if !triedDetect, server.normalizedPath == "/" {
             let code = await api.statusCode("")
             if code == 404 {
@@ -190,18 +189,21 @@ final class PanelSession {
         }
     }
 
-    /// Экран этой сессии открыт: статус раз в 2 с. Иначе — раз в 30 с (хватает, чтобы заметить падение Xray).
+    /// Экран этой сессии открыт и окно видно: статус раз в 2 с. Иначе — раз в 30 с (хватает, чтобы заметить падение Xray).
+    /// Смотрим на видимость окна, а не на фокус: окно часто держат рядом с другим приложением и следят за графиком.
     var isForeground = false {
         didSet { if isForeground != oldValue { restartPollingIfRunning() } }
     }
-    static var appIsActive = true
+    static var windowVisible = true
 
+    static func pollInterval(screenOpen: Bool, windowVisible: Bool) -> Int { screenOpen && windowVisible ? 2 : 30 }
+
+    /// Сильная ссылка только на время опроса, не во время сна
     func startPolling() {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             var tick = 0
             while !Task.isCancelled {
-                // Сильная ссылка только на время опроса, не во время сна
                 guard let pause = await self?.pollOnce(tick: tick) else { return }
                 tick += 1
                 try? await Task.sleep(nanoseconds: pause)
@@ -210,10 +212,10 @@ final class PanelSession {
     }
 
     private func pollOnce(tick: Int) async -> UInt64 {
-        let fast = isForeground && Self.appIsActive
+        let seconds = Self.pollInterval(screenOpen: isForeground, windowVisible: Self.windowVisible)
         await refreshStatus()
-        if fast ? tick % 5 == 4 : tick % 2 == 1 { await refreshData(silent: true) }
-        return fast ? 2_000_000_000 : 30_000_000_000
+        if seconds == 2 ? tick % 5 == 4 : tick % 2 == 1 { await refreshData(silent: true) }
+        return UInt64(seconds) * 1_000_000_000
     }
 
     func restartPollingIfRunning() {

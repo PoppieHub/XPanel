@@ -76,6 +76,7 @@ extension PanelSession {
         fail(L("service.panel.updateTimeout"))
     }
 
+    /// Панель уходит на перезапуск через 3 с после ответа
     func restartPanel() async {
         guard begin("panel") else { return }
         defer { busy.remove("panel") }
@@ -87,7 +88,6 @@ extension PanelSession {
         }
         stopPolling()
         service = .restarting
-        // Панель уходит на перезапуск через 3 с после ответа
         try? await Task.sleep(nanoseconds: Self.serviceWaitInterval * 2)
         if await waitForPanel() {
             await resume()

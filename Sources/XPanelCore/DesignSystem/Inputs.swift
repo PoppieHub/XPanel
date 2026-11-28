@@ -199,37 +199,6 @@ struct MenuSelect<T: Hashable>: View {
     }
 }
 
-struct DSStepper: View {
-    @EnvironmentObject var theme: ThemeStore
-    @Binding var value: Int
-    let range: ClosedRange<Int>
-    var zeroText: String? = nil
-
-    var body: some View {
-        HStack(spacing: 0) {
-            step("minus", -1).disabled(value <= range.lowerBound)
-            Text(value == 0 && zeroText != nil ? zeroText! : "\(value)")
-                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(theme.current.ink)
-                .frame(minWidth: 84)
-            step("plus", 1).disabled(value >= range.upperBound)
-        }
-        .frame(height: 34)
-        .background(theme.current.canvas, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).stroke(theme.current.line))
-        .fixedSize()
-    }
-
-    private func step(_ icon: String, _ d: Int) -> some View {
-        Button {
-            value = min(range.upperBound, max(range.lowerBound, value + d))
-        } label: {
-            Image(systemName: icon).font(.system(size: 11, weight: .bold)).frame(width: 32, height: 32)
-        }
-        .buttonStyle(.ds(.icon))
-    }
-}
-
 struct JSONEditor: View {
     @EnvironmentObject var theme: ThemeStore
     @Binding var text: String

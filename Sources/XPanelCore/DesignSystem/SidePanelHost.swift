@@ -6,14 +6,15 @@ struct SidePanelHost<Item, Main: View, Panel: View>: View {
     @EnvironmentObject var theme: ThemeStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: Item?
-    var width: (Item) -> CGFloat
+    /// Одна ширина для всех панелей: в узкой QR-код, подсказки и ссылки сжимаются
+    var width: CGFloat = 460
     var onClose: () -> Void
     @ViewBuilder var main: Main
     @ViewBuilder var panel: (Item) -> Panel
 
     var body: some View {
         GeometryReader { g in
-            let preferredWidth = item.map(width) ?? 0
+            let preferredWidth = item == nil ? 0 : width
             let overlay = g.size.width < preferredWidth + 520
             ZStack(alignment: .trailing) {
                 HStack(spacing: 0) {
@@ -40,5 +41,31 @@ struct SidePanelHost<Item, Main: View, Panel: View>: View {
             }
             .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: item != nil)
         }
+    }
+}
+
+/// Шапка боковой панели: заголовок, пояснение и кнопка закрытия
+struct SidePanelHeader: View {
+    @EnvironmentObject var theme: ThemeStore
+    let title: String
+    var subtitle: String? = nil
+    /// Esc закрывает панель, если внизу нет своей кнопки «Отмена»
+    var escapeCloses = false
+    var onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Typo.heading).foregroundStyle(theme.current.ink).lineLimit(1)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle).font(Typo.caption).foregroundStyle(theme.current.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            IconButton(systemName: "xmark", help: L("common.close"), action: onClose)
+                .keyboardShortcut(escapeCloses ? .cancelAction : nil)
+        }
+        .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
     }
 }

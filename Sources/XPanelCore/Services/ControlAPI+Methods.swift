@@ -225,6 +225,7 @@ extension ControlAPI {
         return ["ok": true]
     }
 
+    /// Панель может ответить «успешно», но оставить клиента: проверяем по свежему списку
     func deleteClient(_ p: JSON) async throws -> Any {
         let s = try server(p)
         let ses = try session(s)
@@ -236,7 +237,6 @@ extension ControlAPI {
         note(s, "delete_client")
         let before = ses.toast?.id
         guard await ses.delete(c) else { throw Failure("failed", errorText(ses, since: before, "The panel did not delete the client")) }
-        // Панель может ответить «успешно», но оставить клиента: проверяем по свежему списку
         if ses.clients.contains(where: { $0.email == c.email }) {
             throw Failure("failed", "The panel reported success, but \(c.email) is still listed. Call delete_client again")
         }

@@ -44,16 +44,9 @@ struct AccessPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(m.result == nil ? "access.title" : "access.done.title").font(Typo.heading).foregroundStyle(theme.current.ink)
-                    Text(m.result == nil ? "access.subtitle" : "access.done.subtitle")
-                        .font(Typo.caption).foregroundStyle(theme.current.muted)
-                }
-                Spacer()
-                IconButton(systemName: "xmark", help: L("common.close"), action: onClose)
-            }
-            .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
+            SidePanelHeader(
+                title: m.result == nil ? L("access.title") : L("access.done.title"),
+                subtitle: m.result == nil ? L("access.subtitle") : L("access.done.subtitle"), onClose: onClose)
             if let res = m.result { results(res) } else { form }
         }
         .onAppear {

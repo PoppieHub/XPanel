@@ -182,7 +182,8 @@ struct ServerGroup: View {
             case .failed: return L("sidebar.status.panelFailed")
             default: return L("sidebar.status.signingIn")
             }
-        case .connecting, .verifying: return L("sidebar.status.connecting")
+        case .reconnecting: return L("sidebar.status.reconnecting")
+        case .connecting, .verifying: return L(tunnel.retryAttempt > 0 ? "sidebar.status.reconnecting" : "sidebar.status.connecting")
         case .needsTrust: return L("sidebar.status.needsTrust")
         case .failed: return L("sidebar.status.failed")
         case .idle: return L("sidebar.status.idle")
@@ -192,7 +193,7 @@ struct ServerGroup: View {
     private var statusColor: Color {
         switch tunnel.state {
         case .idle: return theme.current.muted.opacity(0.5)
-        case .connecting, .verifying, .needsTrust: return Tone.warning
+        case .connecting, .verifying, .needsTrust, .reconnecting: return Tone.warning
         case .connected: return Tone.success
         case .failed: return Tone.danger
         }

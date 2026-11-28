@@ -3,12 +3,13 @@ import Foundation
 
 /// Передача SSH-пароля процессу askpass через одноразовый FIFO (не через окружение и не через связку ключей)
 enum AskpassChannel {
+    /// Канал живёт, пока askpass его не прочтёт; если ssh так и не спросил пароль — убирается через 60 с
     static func make(secret: String) -> String? {
         let runDir = AppPaths.dir("run")
         let path = runDir.appendingPathComponent(UUID().uuidString).path
         guard mkfifo(path, 0o600) == 0 else { return nil }
         DispatchQueue.global().async {
-            let fd = open(path, O_WRONLY)  // ждёт, пока askpass откроет канал
+            let fd = open(path, O_WRONLY)
             if fd >= 0 {
                 let data = Array((secret + "\n").utf8)
                 _ = data.withUnsafeBytes { write(fd, $0.baseAddress, data.count) }
@@ -16,10 +17,9 @@ enum AskpassChannel {
             }
             unlink(path)
         }
-        // Если ssh так и не спросил пароль — убрать канал
         DispatchQueue.global().asyncAfter(deadline: .now() + 60) {
             if FileManager.default.fileExists(atPath: path) {
-                let fd = open(path, O_RDONLY | O_NONBLOCK)  // разблокировать писателя
+                let fd = open(path, O_RDONLY | O_NONBLOCK)
                 if fd >= 0 { close(fd) }
                 unlink(path)
             }

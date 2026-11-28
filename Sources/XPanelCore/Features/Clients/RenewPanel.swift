@@ -12,21 +12,12 @@ struct RenewPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("renew.title \(email)").font(Typo.heading).foregroundStyle(theme.current.ink).lineLimit(1)
-                    if let c = client {
-                        Text(
-                            verbatim:
-                                "\(Fmt.expiry(c)), \(c.totalBytes > 0 ? Fmt.pair(Double(c.used), Double(c.totalBytes)) : L("renew.trafficUnlimited"))"
-                        )
-                        .font(Typo.caption).foregroundStyle(theme.current.muted)
-                    }
-                }
-                Spacer()
-                IconButton(systemName: "xmark", help: L("common.close"), action: onClose)
-            }
-            .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
+            SidePanelHeader(
+                title: L("renew.title \(email)"),
+                subtitle: client.map {
+                    "\(Fmt.expiry($0)), \($0.totalBytes > 0 ? Fmt.pair(Double($0.used), Double($0.totalBytes)) : L("renew.trafficUnlimited"))"
+                },
+                escapeCloses: true, onClose: onClose)
             if let c = client {
                 DSScroll {
                     VStack(alignment: .leading, spacing: 24) {

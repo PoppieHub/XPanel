@@ -758,6 +758,22 @@
         }
       }
     },
+    "app.about.openRepository": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open on GitHub"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть на GitHub"
+          }
+        }
+      }
+    },
     "app.about.summary": {
       "localizations": {
         "en": {
@@ -770,6 +786,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Управление панелями 3x-ui через SSH."
+          }
+        }
+      }
+    },
+    "app.about.source": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source code"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код"
           }
         }
       }
@@ -2146,6 +2178,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, порт панели %@"
+          }
+        }
+      }
+    },
+    "connect.reconnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переподключаемся"
+          }
+        }
+      }
+    },
+    "connect.reconnecting.detail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection dropped. XPanel will reconnect as soon as the server responds."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соединение пропало. XPanel подключится снова, как только сервер ответит."
           }
         }
       }
@@ -4278,6 +4342,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Инбаунды"
+          }
+        }
+      }
+    },
+    "list.andMore %@ %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$lld more"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ и ещё %2$lld"
           }
         }
       }
@@ -8570,6 +8650,22 @@
         }
       }
     },
+    "sidebar.status.reconnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переподключение…"
+          }
+        }
+      }
+    },
     "sidebar.status.signingIn": {
       "localizations": {
         "en": {
@@ -8858,6 +8954,22 @@
         }
       }
     },
+    "ssh.log.reconnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost, reconnecting automatically"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соединение пропало, переподключаемся автоматически"
+          }
+        }
+      }
+    },
     "ssh.log.tunnelClosed": {
       "localizations": {
         "en": {
@@ -8902,6 +9014,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер ещё не известен: нужно сверить отпечаток ключа"
+          }
+        }
+      }
+    },
+    "ssh.log.wake": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac woke from sleep, reopening the tunnel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac вышел из сна, открываем туннель заново"
           }
         }
       }
@@ -9334,6 +9462,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверить обновления…"
+          }
+        }
+      }
+    },
+    "updates.checkButton": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить обновления"
+          }
+        }
+      }
+    },
+    "updates.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates work in the version from GitHub Releases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления работают в версии из GitHub Releases"
           }
         }
       }

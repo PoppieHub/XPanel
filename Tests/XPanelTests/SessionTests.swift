@@ -24,6 +24,13 @@ func sessionTests() async {
         return (ses, fake, s)
     }
 
+    suite("Опрос панели")
+    await test("окно видно, но в фокусе другое приложение — статус всё равно раз в 2 с") {
+        checkEqual(PanelSession.pollInterval(screenOpen: true, windowVisible: true), 2)
+        checkEqual(PanelSession.pollInterval(screenOpen: true, windowVisible: false), 30, "окно свёрнуто или закрыто другими")
+        checkEqual(PanelSession.pollInterval(screenOpen: false, windowVisible: true), 30, "открыт другой сервер")
+    }
+
     suite("Сессия панели 3.x")
     await test("вход по паролю: данные загружены, версия определена") {
         let (ses, _, _) = await ready()
@@ -293,10 +300,6 @@ func sessionTests() async {
         checkEqual(r.renewalFields(usedBytes: 5)["enable"] as? Bool, true)
         r.limitDays = false
         checkEqual((r.renewalFields(usedBytes: 5)["expiryTime"] as? Int64), 0)
-    }
-    await test("свободные имена для новых строк") {
-        checkEqual(IssueRequest.freeNames(3, existing: ["user-2"]), ["user-1", "user-3", "user-4"])
-        checkEqual(IssueRequest.freeNames(0, existing: []), [])
     }
     await test("срок: с первого подключения — отрицательный, с сегодня — дата") {
         var r = IssueRequest(); r.days = 30

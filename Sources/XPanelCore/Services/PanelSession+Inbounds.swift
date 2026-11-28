@@ -55,12 +55,13 @@ extension PanelSession {
         return d
     }
 
+    /// В 2.x update перезаписывает settings целиком
     func updateInbound(_ ib: Inbound, _ d: InboundDraft) async -> Bool {
         let others = Set(inbounds.filter { $0.id != ib.id }.map(\.port))
         if let err = InboundBuilder.validate(d, usedPorts: others) { show(err, error: true); return false }
         return await perform(L("service.inbound.updated \(d.remark)")) {
             var settings = d.settingsJSON ?? [:]
-            settings["clients"] = ib.settings["clients"].any  // в 2.x update перезаписывает settings целиком
+            settings["clients"] = ib.settings["clients"].any
             var payload = ib.updatePayload()
             payload["remark"] = d.remark
             payload["port"] = d.port

@@ -16,12 +16,12 @@ final class MCPBridge {
 
     private init(path: String) { self.path = path }
 
+    /// Клиент закрыл stdin: ответы на уже начатые вызовы всё равно отдаём
     static func run(path: String) {
         let bridge = MCPBridge(path: path)
         while let line = readLine() {
             bridge.receive(Data(line.utf8))
         }
-        // Клиент закрыл stdin: ответы на уже начатые вызовы всё равно отдаём
         bridge.inFlight.wait()
     }
 

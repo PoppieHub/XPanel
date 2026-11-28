@@ -35,6 +35,7 @@ final class ControlSocket: @unchecked Sendable {
         self.handler = handler
     }
 
+    /// Права выставляем до bind: между bind и chmod сокет не должен быть доступен другим
     func start() throws {
         unlink(path)
         fd = socket(AF_UNIX, SOCK_STREAM, 0)
@@ -46,7 +47,6 @@ final class ControlSocket: @unchecked Sendable {
         withUnsafeMutablePointer(to: &addr.sun_path) {
             $0.withMemoryRebound(to: CChar.self, capacity: capacity) { _ = strcpy($0, path) }
         }
-        // Права выставляем до bind: между bind и chmod сокет не должен быть доступен другим
         let old = umask(0o177)
         let bound = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
@@ -97,10 +97,10 @@ final class ControlSocket: @unchecked Sendable {
         src.resume()
     }
 
+    /// Клиент закрыл запись (как nc после запроса): ответы на уже принятые строки всё равно отправляем
     private func readAvailable(_ conn: Connection) {
         var chunk = [UInt8](repeating: 0, count: 65_536)
         let n = read(conn.fd, &chunk, chunk.count)
-        // Клиент закрыл запись (как nc после запроса): ответы на уже принятые строки всё равно отправляем
         if n <= 0 || conn.buffer.count + n > 1_048_576 {
             conn.source?.cancel()
             conn.source = nil

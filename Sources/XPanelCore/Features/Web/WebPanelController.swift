@@ -59,8 +59,8 @@ final class WebPanelController: SessionAttachment {
         }
     }
 
-    // 2.x (Vue): метод страницы openAddInbound; 3.x (React): основная кнопка с плюсом в шапке списка.
-    // Страница дорисовывается после загрузки, поэтому ждём кнопку до 15 с.
+    /// 2.x (Vue): метод страницы openAddInbound; 3.x (React): основная кнопка с плюсом в шапке списка.
+    /// Страница дорисовывается после загрузки, поэтому ждём кнопку до 15 с.
     static let openAddInboundJS = """
         (function () {
           var n = 0;

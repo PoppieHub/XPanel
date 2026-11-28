@@ -27,6 +27,29 @@ struct ListCard<Content: View>: View {
     }
 }
 
+/// Таблица в карточке: заголовки колонок стоят на месте, прокручиваются только строки внутри карточки.
+/// Карточка занимает высоту до низа страницы, а короткий список — по содержимому.
+struct TableCard<Header: View, Rows: View>: View {
+    @EnvironmentObject var theme: ThemeStore
+    @ViewBuilder var header: Header
+    @ViewBuilder var rows: Rows
+
+    var body: some View {
+        ListCard {
+            header
+                .font(Typo.caption.weight(.medium))
+                .foregroundStyle(theme.current.muted)
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottom) { Rectangle().fill(theme.current.line).frame(height: 1) }
+            DSScroll(fitsContent: true) {
+                LazyVStack(spacing: 0) { rows }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
 struct RowDivider: View {
     @EnvironmentObject var theme: ThemeStore
     var inset: CGFloat = 18
@@ -48,6 +71,7 @@ struct PageHeader<Actions: View>: View {
         }
     }
 
+    /// Шапка прижата влево: раскладка в столбик уже доступной ширины, и родительский VStack поставил бы её по центру
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 10) {
@@ -60,6 +84,7 @@ struct PageHeader<Actions: View>: View {
                 HStack(spacing: 10) { actions }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.page)
         .padding(.top, 22)
         .padding(.bottom, 22)
@@ -169,10 +194,10 @@ struct Field<Content: View>: View {
         self.content = content()
     }
 
+    /// Подпись и поле — одна группа доступности: агент и VoiceOver находят «Хост», а не безымянное поле ввода
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(Typo.label).foregroundStyle(theme.current.ink).accessibilityHidden(true)
-            // Группа с подписью поля: агент и VoiceOver находят «Хост», а не безымянное поле ввода
             content.accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: label))
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill").font(Typo.caption).foregroundStyle(Tone.danger)

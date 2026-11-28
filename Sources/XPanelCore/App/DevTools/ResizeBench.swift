@@ -7,6 +7,7 @@ import Foundation
 enum ResizeBench {
     static var steps: Int? { ProcessInfo.processInfo.environment["XPANEL_RESIZEBENCH"].flatMap(Int.init) }
 
+    /// Пила 800…1400 pt: пересекает порог 940, где сворачивается левая панель
     static func run(steps n: Int, dir: String, ui: UIState, store: ServerStore, tunnels: TunnelManager) {
         guard let s = store.servers.first else { return }
         let session = tunnels.tunnel(for: s).panel
@@ -37,7 +38,6 @@ enum ResizeBench {
                 var worst = 0.0
                 let start = CFAbsoluteTimeGetCurrent()
                 for k in 0..<n {
-                    // Пила 800…1400 pt: пересекает порог 940, где сворачивается левая панель
                     let x = Double(k % 60) / 59
                     let width = 800 + 600 * (k / 60 % 2 == 0 ? x : 1 - x)
                     let t0 = CFAbsoluteTimeGetCurrent()

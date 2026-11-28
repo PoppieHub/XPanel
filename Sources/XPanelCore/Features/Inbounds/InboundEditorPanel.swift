@@ -19,18 +19,12 @@ struct InboundEditorPanel: View {
     private var usedPorts: Set<Int> { Set(session.inbounds.filter { $0.id != editing?.id }.map(\.port)) }
     private var error: String? { InboundBuilder.validate(m.draft, usedPorts: usedPorts) }
 
+    /// Порт у копии как у основы: часто копия идёт на другую ноду
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(editing == nil ? L("inbounds.editor.duplicateTitle") : L("inbounds.editor.editTitle")).font(Typo.heading)
-                        .foregroundStyle(theme.current.ink)
-                    Text(m.draft.summary).font(Typo.caption).foregroundStyle(theme.current.muted)
-                }
-                Spacer()
-                IconButton(systemName: "xmark", help: L("common.close"), action: onClose)
-            }
-            .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
+            SidePanelHeader(
+                title: editing == nil ? L("inbounds.editor.duplicateTitle") : L("inbounds.editor.editTitle"),
+                subtitle: m.draft.summary, onClose: onClose)
 
             DSScroll {
                 VStack(alignment: .leading, spacing: 20) {
@@ -106,7 +100,7 @@ struct InboundEditorPanel: View {
         .onAppear {
             switch mode {
             case .duplicate(let ib):
-                m.draft = InboundBuilder.draft(copying: ib)  // порт как у основы: часто копия идёт на другую ноду
+                m.draft = InboundBuilder.draft(copying: ib)
             case .edit(let ib):
                 m.draft = session.editDraft(for: ib)
                 m.showJSON = true

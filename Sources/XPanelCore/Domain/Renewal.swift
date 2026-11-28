@@ -14,8 +14,9 @@ enum Renewal {
         return start + Int64(days) * 86_400_000
     }
 
+    /// 0 — без лимита, им и остаётся
     static func addTraffic(total: Int64, gb: Double) -> Int64 {
-        guard total > 0 else { return 0 }  // без лимита остаётся без лимита
+        guard total > 0 else { return 0 }
         return total + Int64(gb * 1_073_741_824)
     }
 

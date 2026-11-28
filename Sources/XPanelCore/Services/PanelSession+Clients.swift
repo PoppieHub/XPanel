@@ -28,6 +28,7 @@ extension PanelSession {
         return c
     }
 
+    /// В 3.x секреты для каждого протокола сервер генерирует сам
     func addClient(_ d: ClientDraft) async -> Bool {
         let targets = inbounds.filter { d.inboundIds.contains($0.id) }
         guard !targets.isEmpty else { show(L("service.client.noInbound"), error: true); return false }
@@ -38,7 +39,6 @@ extension PanelSession {
                     email: d.email, flow: anyFlowCapable ? d.flow : "", proto: targets[0].proto,
                     inbound: targets[0], totalBytes: d.totalBytes, expiry: d.expiryMs,
                     limitIp: d.limitIp, comment: d.comment, enable: d.enable)
-                // в 3.x секреты для каждого протокола сервер генерирует сам
                 c.removeValue(forKey: "password"); c.removeValue(forKey: "method")
                 try await api.call(
                     "POST", "panel/api/clients/add",
@@ -178,12 +178,12 @@ extension PanelSession {
         }
     }
 
+    /// Адрес в ссылке панель берёт из запроса, а он пришёл через туннель на 127.0.0.1
     func links(for c: PanelClient) async -> [String] {
         if isV3, !c.subId.isEmpty,
             let j = try? await api.call(
                 "GET", "panel/api/clients/subLinks/\(encodePath(c.subId))", headers: ["X-Forwarded-Host": await publicLinkHost()])
         {
-            // Адрес в ссылке панель берёт из запроса, а он пришёл через туннель на 127.0.0.1
             let all = j.array.map(\.str).filter { !$0.isEmpty }.map {
                 ShareLink.replacingLoopbackHost($0, with: linkHostCache ?? shareHost)
             }
@@ -204,7 +204,7 @@ extension PanelSession {
 
     func inboundTitles(_ ids: [Int]) -> String {
         let t = inbounds.filter { ids.contains($0.id) }.map(\.title)
-        return t.isEmpty ? L("service.client.noInbounds") : t.joined(separator: ", ")
+        return t.isEmpty ? L("service.client.noInbounds") : Fmt.list(t)
     }
 
 }

@@ -12,7 +12,8 @@ final class Box<T>: ObservableObject {
 struct Ring: View {
     @EnvironmentObject var theme: ThemeStore
     let title: String
-    let value: Double  // 0...1
+    /// Доля 0...1
+    let value: Double
     let caption: String
     var body: some View {
         let v = max(0, min(1, value.isFinite ? value : 0))
@@ -68,6 +69,7 @@ struct LineChart: View {
     let secondary: [Double]
     var label: (Double) -> String
 
+    /// Сглаживание через середины отрезков: кривая проходит плавно и не выходит за пики
     var body: some View {
         let t = theme.current
         Canvas { gc, size in
@@ -90,7 +92,6 @@ struct LineChart: View {
                 let step = plot.width / CGFloat(values.count - 1)
                 let pts = values.enumerated().map { CGPoint(x: plot.minX + CGFloat($0.offset) * step, y: y($0.element)) }
                 p.move(to: pts[0])
-                // Сглаживание через середины отрезков: кривая проходит плавно и не выходит за пики
                 for i in 1..<pts.count {
                     let mid = CGPoint(x: (pts[i - 1].x + pts[i].x) / 2, y: (pts[i - 1].y + pts[i].y) / 2)
                     p.addQuadCurve(to: mid, control: pts[i - 1])

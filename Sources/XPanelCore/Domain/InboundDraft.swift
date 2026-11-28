@@ -79,6 +79,7 @@ enum InboundBuilder {
 enum PortTransport: Hashable, Comparable {
     case tcp, udp
 
+    /// XHTTP только на HTTP/3 идёт по QUIC
     static func of(proto: String, settings: JSON, stream: JSON) -> Set<PortTransport> {
         switch proto {
         case "hysteria", "hysteria2", "tuic", "wireguard": return [.udp]
@@ -93,7 +94,6 @@ enum PortTransport: Hashable, Comparable {
         }
         let net = stream["network"].string ?? "tcp"
         if ["kcp", "mkcp", "quic"].contains(net) { return [.udp] }
-        // XHTTP только на HTTP/3 идёт по QUIC
         let alpn = stream["tlsSettings"]["alpn"].array.compactMap(\.string)
         if net == "xhttp", alpn == ["h3"] { return [.udp] }
         return [.tcp]

@@ -24,7 +24,7 @@ struct TariffSummary: View {
 
     private var access: String {
         let t = session.inbounds.filter { tariff.inboundIds.contains($0.id) }.map(\.title)
-        return t.isEmpty ? L("tariffs.noInbounds") : t.joined(separator: ", ")
+        return t.isEmpty ? L("tariffs.noInbounds") : Fmt.list(t)
     }
 }
 
