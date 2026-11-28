@@ -24,6 +24,13 @@ func sessionTests() async {
         return (ses, fake, s)
     }
 
+    suite("Опрос панели")
+    await test("окно видно, но в фокусе другое приложение — статус всё равно раз в 2 с") {
+        checkEqual(PanelSession.pollInterval(screenOpen: true, windowVisible: true), 2)
+        checkEqual(PanelSession.pollInterval(screenOpen: true, windowVisible: false), 30, "окно свёрнуто или закрыто другими")
+        checkEqual(PanelSession.pollInterval(screenOpen: false, windowVisible: true), 30, "открыт другой сервер")
+    }
+
     suite("Сессия панели 3.x")
     await test("вход по паролю: данные загружены, версия определена") {
         let (ses, _, _) = await ready()

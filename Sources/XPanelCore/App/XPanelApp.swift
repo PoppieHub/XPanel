@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onScreenLock: (() -> Void)?
     var onActivityChange: ((Bool) -> Void)?
     var onWake: (() -> Void)?
+    var onVisibilityChange: ((Bool) -> Void)?
     private var observers: [NSObjectProtocol] = []
     private var sigSource: DispatchSourceSignal?
     private var menuObserver: NSObjectProtocol?
@@ -66,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observers.append(
             ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.onWake?() })
         let nc = NotificationCenter.default
+        observers.append(
+            nc.addObserver(forName: NSApplication.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.onVisibilityChange?(NSApp.occlusionState.contains(.visible))
+            })
         observers.append(
             nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.onActivityChange?(true)
@@ -187,9 +192,9 @@ struct XPanelApp: App {
             let l = lock
             appDelegate.onScreenLock = { MainActor.assumeIsolated { l.lockIfEnabled(theme.requireUnlock) } }
             appDelegate.onWake = { MainActor.assumeIsolated { t.systemDidWake() } }
+            appDelegate.onVisibilityChange = { visible in MainActor.assumeIsolated { t.windowVisibilityChanged(visible) } }
             appDelegate.onActivityChange = { active in
                 MainActor.assumeIsolated {
-                    t.appActivityChanged(active)
                     if active, l.locked { l.unlock() }
                 }
             }

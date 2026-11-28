@@ -64,8 +64,9 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    func appActivityChanged(_ active: Bool) {
-        PanelSession.appIsActive = active
+    func windowVisibilityChanged(_ visible: Bool) {
+        guard PanelSession.windowVisible != visible else { return }
+        PanelSession.windowVisible = visible
         tunnels.values.forEach { $0.panel?.restartPollingIfRunning() }
     }
 
