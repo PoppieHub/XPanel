@@ -59,7 +59,8 @@ struct RootView: View {
             Rectangle().fill(theme.current.line).frame(width: 1).ignoresSafeArea()
             ZStack {
                 theme.current.canvas.ignoresSafeArea()
-                detail
+                // Кнопки окна стоят над боковой панелью — справа полоса заголовка пустая, её занимает контент
+                detail.ignoresSafeArea(.container, edges: .top)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

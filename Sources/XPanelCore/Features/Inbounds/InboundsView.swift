@@ -8,7 +8,7 @@ struct InboundsView: View {
     @StateObject private var ui = InboundsUI()
 
     var body: some View {
-        SidePanelHost(item: ui.panel, width: { _ in 460 }, onClose: { ui.panel = nil }) {
+        SidePanelHost(item: ui.panel, onClose: { ui.panel = nil }) {
             VStack(spacing: 0) {
                 notice
                 list

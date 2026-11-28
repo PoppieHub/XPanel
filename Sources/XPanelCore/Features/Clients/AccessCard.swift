@@ -15,6 +15,8 @@ struct AccessCard: View {
     let session: PanelSession
     let item: IssuedConnection
     let sub: SubscriptionSettings?
+    /// В панели одного клиента имя уже в шапке; в выдаче пачкой карточки различаются по имени
+    var showsName = true
     @StateObject private var m = AccessCardModel()
 
     private var subURL: String? { sub?.url(subId: item.subId, host: session.shareHost) }
@@ -22,8 +24,10 @@ struct AccessCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(item.email).font(Typo.label).foregroundStyle(theme.current.ink)
-                Spacer()
+                if showsName {
+                    Text(item.email).font(Typo.label).foregroundStyle(theme.current.ink)
+                    Spacer()
+                }
                 if item.error == nil {
                     Segmented(
                         selection: $m.tab,

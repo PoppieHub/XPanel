@@ -21,16 +21,9 @@ struct InboundEditorPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(editing == nil ? L("inbounds.editor.duplicateTitle") : L("inbounds.editor.editTitle")).font(Typo.heading)
-                        .foregroundStyle(theme.current.ink)
-                    Text(m.draft.summary).font(Typo.caption).foregroundStyle(theme.current.muted)
-                }
-                Spacer()
-                IconButton(systemName: "xmark", help: L("common.close"), action: onClose)
-            }
-            .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
+            SidePanelHeader(
+                title: editing == nil ? L("inbounds.editor.duplicateTitle") : L("inbounds.editor.editTitle"),
+                subtitle: m.draft.summary, onClose: onClose)
 
             DSScroll {
                 VStack(alignment: .leading, spacing: 20) {

@@ -27,6 +27,31 @@ struct ListCard<Content: View>: View {
     }
 }
 
+/// Таблица в карточке: строка заголовков колонок остаётся видна при прокрутке длинного списка
+struct TableCard<Header: View, Rows: View>: View {
+    @EnvironmentObject var theme: ThemeStore
+    @ViewBuilder var header: Header
+    @ViewBuilder var rows: Rows
+
+    var body: some View {
+        ListCard {
+            LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                Section {
+                    rows
+                } header: {
+                    header
+                        .font(Typo.caption.weight(.medium))
+                        .foregroundStyle(theme.current.muted)
+                        .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(theme.current.surface)
+                        .overlay(alignment: .bottom) { Rectangle().fill(theme.current.line).frame(height: 1) }
+                }
+            }
+        }
+    }
+}
+
 struct RowDivider: View {
     @EnvironmentObject var theme: ThemeStore
     var inset: CGFloat = 18
@@ -60,6 +85,8 @@ struct PageHeader<Actions: View>: View {
                 HStack(spacing: 10) { actions }
             }
         }
+        // Раскладка в столбик уже доступной ширины — без этого родительский VStack ставит шапку по центру
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.page)
         .padding(.top, 22)
         .padding(.bottom, 22)

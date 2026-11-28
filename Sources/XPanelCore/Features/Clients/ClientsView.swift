@@ -33,7 +33,7 @@ struct ClientsView: View {
     }
 
     var body: some View {
-        SidePanelHost(item: ui.panel, width: { $0 == .issue ? 460 : 380 }, onClose: { ui.panel = nil }) {
+        SidePanelHost(item: ui.panel, onClose: { ui.panel = nil }) {
             VStack(spacing: 0) {
                 notice
                 list
@@ -84,29 +84,28 @@ struct ClientsView: View {
             }
 
             DSScroll {
-                ListCard {
+                TableCard {
                     ClientColumnsHeader(compact: ui.compactColumns)
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(visibleRows.enumerated()), id: \.element.id) { i, c in
-                            if i > 0 { RowDivider(inset: 44) }
-                            ClientRowView(
-                                client: c, session: session, selected: ui.selection.contains(c.email), compact: ui.compactColumns,
-                                select: {
-                                    ui.selection = [c.email]
-                                    listFocused = true
-                                },
-                                open: {
-                                    ui.selection = [c.email]; ui.panel = .share(c)
-                                },
-                                menu: { menu(c) }
-                            )
-                        }
-                        if visibleRows.isEmpty && session.loadedData {
-                            if ui.search.isEmpty {
-                                EmptyState(icon: "person.2", title: L("clients.empty.title"), message: L("clients.empty.message"))
-                            } else {
-                                EmptyState(icon: "magnifyingglass", title: L("clients.notFound"))
-                            }
+                } rows: {
+                    ForEach(Array(visibleRows.enumerated()), id: \.element.id) { i, c in
+                        if i > 0 { RowDivider(inset: 44) }
+                        ClientRowView(
+                            client: c, session: session, selected: ui.selection.contains(c.email), compact: ui.compactColumns,
+                            select: {
+                                ui.selection = [c.email]
+                                listFocused = true
+                            },
+                            open: {
+                                ui.selection = [c.email]; ui.panel = .share(c)
+                            },
+                            menu: { menu(c) }
+                        )
+                    }
+                    if visibleRows.isEmpty && session.loadedData {
+                        if ui.search.isEmpty {
+                            EmptyState(icon: "person.2", title: L("clients.empty.title"), message: L("clients.empty.message"))
+                        } else {
+                            EmptyState(icon: "magnifyingglass", title: L("clients.notFound"))
                         }
                     }
                 }

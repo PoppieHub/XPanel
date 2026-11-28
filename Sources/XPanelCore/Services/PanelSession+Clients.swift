@@ -204,7 +204,7 @@ extension PanelSession {
 
     func inboundTitles(_ ids: [Int]) -> String {
         let t = inbounds.filter { ids.contains($0.id) }.map(\.title)
-        return t.isEmpty ? L("service.client.noInbounds") : t.joined(separator: ", ")
+        return t.isEmpty ? L("service.client.noInbounds") : Fmt.list(t)
     }
 
 }

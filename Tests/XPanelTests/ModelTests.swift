@@ -234,6 +234,11 @@ func modelTests() async {
     }
 
     suite("Форматирование")
+    await test("длинный список названий: первые три и «и ещё N»") {
+        checkEqual(Fmt.list(["A", "B"]), "A, B")
+        checkEqual(Fmt.list(["A", "B", "C"]), "A, B, C")
+        checkEqual(Fmt.list(["A", "B", "C", "D", "E"]), "A, B, C и ещё 2")
+    }
     await test("байты, скорость, пары") {
         checkEqual(Fmt.bytes(0.0), "0 Б")
         checkEqual(Fmt.bytes(1536.0), "1,5 КБ")

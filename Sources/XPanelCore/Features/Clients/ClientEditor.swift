@@ -62,13 +62,7 @@ struct ClientEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(client == nil ? L("clients.editor.newTitle") : client!.email)
-                    .font(Typo.heading).foregroundStyle(theme.current.ink).lineLimit(1)
-                Spacer()
-                IconButton(systemName: "xmark", help: L("common.close"), action: onClose)
-            }
-            .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
+            SidePanelHeader(title: client?.email ?? L("clients.editor.newTitle"), onClose: onClose)
 
             DSScroll {
                 VStack(alignment: .leading, spacing: 22) {

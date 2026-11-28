@@ -19,10 +19,6 @@ struct ClientColumnsHeader: View {
             Text("clients.column.enabled").frame(width: ClientCols.toggle, alignment: .trailing)
             Color.clear.frame(width: ClientCols.actions, height: 1).accessibilityHidden(true)
         }
-        .font(Typo.caption.weight(.medium))
-        .foregroundStyle(theme.current.muted)
-        .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
-        .overlay(alignment: .bottom) { Rectangle().fill(theme.current.line).frame(height: 1) }
     }
 }
 

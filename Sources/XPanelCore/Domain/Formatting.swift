@@ -12,6 +12,12 @@ enum Fmt {
     static func bytes(_ v: Int64) -> String { bytes(Double(v)) }
     static func speed(_ v: Double) -> String { let b = bytes(v); return L("fmt.speed \(b)") }
 
+    /// Полный перечень на 40 инбаундов занимает полэкрана: показываем начало и сколько ещё
+    static func list(_ items: [String], limit: Int = 3) -> String {
+        guard items.count > limit else { return items.joined(separator: ", ") }
+        return L("list.andMore \(items.prefix(limit).joined(separator: ", ")) \(items.count - limit)")
+    }
+
     static func pair(_ a: Double, _ b: Double) -> String {
         let x = bytes(a), y = bytes(b)
         let ux = x.split(separator: " ").last, uy = y.split(separator: " ").last

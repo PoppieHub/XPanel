@@ -15,19 +15,12 @@ struct ShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(client.email).font(Typo.heading).foregroundStyle(theme.current.ink).lineLimit(1)
-                    Text(session.inboundTitles(client.inboundIds)).font(Typo.caption).foregroundStyle(theme.current.muted)
-                }
-                Spacer()
-                IconButton(systemName: "xmark", help: L("common.close"), action: onClose).keyboardShortcut(.cancelAction)
-            }
-            .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
+            SidePanelHeader(
+                title: client.email, subtitle: session.inboundTitles(client.inboundIds), escapeCloses: true, onClose: onClose)
             DSScroll {
                 Group {
                     if let item = m.item, m.sub != nil {
-                        AccessCard(session: session, item: item, sub: m.sub)
+                        AccessCard(session: session, item: item, sub: m.sub, showsName: false)
                     } else {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 200)
                     }

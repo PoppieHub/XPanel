@@ -4346,6 +4346,22 @@
         }
       }
     },
+    "list.andMore %@ %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$lld more"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ и ещё %2$lld"
+          }
+        }
+      }
+    },
     "lock.enterPassword": {
       "localizations": {
         "en": {
