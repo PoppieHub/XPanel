@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (() -> Void)?
     var onScreenLock: (() -> Void)?
     var onActivityChange: ((Bool) -> Void)?
+    var onWake: (() -> Void)?
     private var observers: [NSObjectProtocol] = []
     private var sigSource: DispatchSourceSignal?
     private var menuObserver: NSObjectProtocol?
@@ -62,6 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             observers.append(ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.onScreenLock?() })
         }
+        observers.append(
+            ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.onWake?() })
         let nc = NotificationCenter.default
         observers.append(
             nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -183,6 +186,7 @@ struct XPanelApp: App {
             }
             let l = lock
             appDelegate.onScreenLock = { MainActor.assumeIsolated { l.lockIfEnabled(theme.requireUnlock) } }
+            appDelegate.onWake = { MainActor.assumeIsolated { t.systemDidWake() } }
             appDelegate.onActivityChange = { active in
                 MainActor.assumeIsolated {
                     t.appActivityChanged(active)

@@ -2182,6 +2182,38 @@
         }
       }
     },
+    "connect.reconnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переподключаемся"
+          }
+        }
+      }
+    },
+    "connect.reconnecting.detail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection dropped. XPanel will reconnect as soon as the server responds."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соединение пропало. XPanel подключится снова, как только сервер ответит."
+          }
+        }
+      }
+    },
     "connect.trust.checkCommand": {
       "localizations": {
         "en": {
@@ -8602,6 +8634,22 @@
         }
       }
     },
+    "sidebar.status.reconnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переподключение…"
+          }
+        }
+      }
+    },
     "sidebar.status.signingIn": {
       "localizations": {
         "en": {
@@ -8890,6 +8938,22 @@
         }
       }
     },
+    "ssh.log.reconnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost, reconnecting automatically"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соединение пропало, переподключаемся автоматически"
+          }
+        }
+      }
+    },
     "ssh.log.tunnelClosed": {
       "localizations": {
         "en": {
@@ -8934,6 +8998,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сервер ещё не известен: нужно сверить отпечаток ключа"
+          }
+        }
+      }
+    },
+    "ssh.log.wake": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac woke from sleep, reopening the tunnel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac вышел из сна, открываем туннель заново"
           }
         }
       }

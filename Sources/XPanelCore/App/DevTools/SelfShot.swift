@@ -53,6 +53,7 @@ enum SelfShot {
                     kex_exchange_identification: read: Connection reset by peer, а дальше ещё очень длинная строка без переносов, чтобы проверить, как она поместится в окне
                     """))
             tunnels.tunnel(for: store.servers[3]).previewState(.connecting)
+            tunnels.tunnel(for: store.servers[2]).previewState(.reconnecting)
         }
         var steps: [(String, UIState.Route?)] = [
             ("start", ui.route), ("app-settings", .appSettings), ("about", .about), ("new-server", .newServer),
@@ -73,7 +74,8 @@ enum SelfShot {
         if overflow, store.servers.count > 3 {
             steps += [
                 ("failed", .panel(store.servers[1].id)), ("bad-settings", .serverSettings(store.servers[2].id)),
-                ("connecting", .panel(store.servers[3].id)), ("idle", .panel(store.servers[4].id)),
+                ("connecting", .panel(store.servers[3].id)), ("reconnecting", .panel(store.servers[2].id)),
+                ("idle", .panel(store.servers[4].id)),
                 ("inbounds", .panel(store.servers[0].id)),
             ]
         }

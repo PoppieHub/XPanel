@@ -31,6 +31,33 @@ func modelTests() async {
         checkEqual(jsonString("не объект"), "{}")
     }
 
+    suite("Переподключение SSH")
+    await test("обрыв сети и сон — временные ошибки, отказ в доступе и смена ключа — нет") {
+        for out in [
+            "Timeout, server 203.0.113.42 not responding.",
+            "Connection to 203.0.113.42 closed by remote host.",
+            "Connection timed out during banner exchange\r\nConnection to 203.0.113.42 port 22 timed out",
+            "ssh: Could not resolve hostname demo-node: nodename nor servname provided, or not known",
+            "ssh: connect to host 203.0.113.42 port 22: Network is unreachable",
+            "client_loop: send disconnect: Broken pipe",
+            "",
+        ] {
+            check(SSHError.isTransient(out), "временная: \(out)")
+        }
+        for out in [
+            "root@203.0.113.42: Permission denied (publickey,password).",
+            "Host key verification failed.",
+            "@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @",
+            "Received disconnect from 203.0.113.42 port 22:2: Too many authentication failures",
+        ] {
+            check(!SSHError.isTransient(out), "постоянная: \(out)")
+        }
+    }
+    await test("паузы между попытками растут и упираются в минуту") {
+        checkEqual((1...8).map { Reconnect.delay(attempt: $0) }, [2, 5, 10, 20, 30, 60, 60, 60])
+        checkEqual(Reconnect.delay(attempt: 0), 2)
+    }
+
     suite("Сервер: проверка полей")
     func srv(_ host: String, user: String = "root", port: Int = 22) -> Server {
         var s = Server(); s.host = host; s.user = user; s.sshPort = port; return s

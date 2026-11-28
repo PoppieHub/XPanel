@@ -9,15 +9,28 @@ final class Tunnel: ObservableObject {
         case needsTrust(ResolvedHost, fingerprints: [String], lines: String)
         case connecting
         case connected
+        /// Соединение пропало само (сон, смена сети): ждём следующей попытки
+        case reconnecting
         case failed(String)
     }
 
-    @Published private(set) var state: State = .idle
+    @Published private(set) var state: State = .idle {
+        didSet { if state != oldValue { onStateChange?() } }
+    }
     @Published private(set) var panel: PanelSession?
     @Published var panelExposed = false
     let server: Server
     var onPanelUserSaved: ((String) -> Void)?
     var onPanelPathDetected: ((String) -> Void)?
+    var onStateChange: (() -> Void)?
+
+    /// Пользователь хочет держать туннель открытым (нажал «Подключить» и не нажимал «Отключить»)
+    private(set) var wanted = false
+    /// Повторять имеет смысл, только если с этими настройками уже удавалось подключиться
+    private var everConnected = false
+    private var retryTask: Task<Void, Never>?
+    /// Номер попытки переподключения; пока он больше нуля, проверка ключа и запуск ssh — части переподключения
+    @Published private(set) var retryAttempt = 0
 
     private var process: Process?
     private var stderrLog = ""
@@ -30,32 +43,87 @@ final class Tunnel: ObservableObject {
 
     var isActive: Bool {
         switch state {
-        case .verifying, .connecting, .connected, .needsTrust: return true
+        case .verifying, .connecting, .connected, .needsTrust, .reconnecting: return true
         default: return false
         }
     }
 
     func start() {
         guard !isActive else { return }
-        if let err = server.validationError { state = .failed(err); return }
+        wanted = true
+        begin()
+    }
+
+    private func begin() {
+        if let err = server.validationError { fail(err, transient: false); return }
         stopProcess()
         state = .verifying
         Task {
             if Secrets.needsUnlock, !(await Secrets.unlock()) {
-                state = .failed(L("ssh.unlockCanceled"))
+                fail(L("ssh.unlockCanceled"), transient: false)
                 return
             }
+            guard wanted, state == .verifying else { return }
             switch await HostKeys.check(server) {
             case .known(let rh):
+                guard wanted, state == .verifying else { return }
                 resolved = rh
                 launch()
             case .unknown(let rh, let fps, let lines):
                 log(.warning, L("ssh.log.unknownHost"))
                 state = .needsTrust(rh, fingerprints: fps, lines: lines)
             case .failed(let msg):
+                // Сразу после сна сети ещё нет и ssh-keyscan не достучится — это повод повторить
                 log(.error, msg)
-                state = .failed(msg)
+                fail(msg, transient: true)
             }
+        }
+    }
+
+    /// Ошибка подключения: если туннель уже работал и причина временная — повторить позже, иначе показать ошибку
+    private func fail(_ message: String, transient: Bool) {
+        guard wanted, everConnected, transient else {
+            wanted = false
+            everConnected = false
+            retryAttempt = 0
+            state = .failed(message)
+            return
+        }
+        scheduleRetry()
+    }
+
+    private func scheduleRetry() {
+        retryAttempt += 1
+        let attempt = retryAttempt
+        if attempt == 1 { log(.warning, L("ssh.log.reconnecting")) }
+        state = .reconnecting
+        retryTask?.cancel()
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Reconnect.delay(attempt: attempt) * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.wanted, case .reconnecting = self.state else { return }
+            self.begin()
+        }
+    }
+
+    /// Сеть снова доступна или Mac проснулся: не ждать паузы между попытками
+    func retryNow() {
+        guard wanted, case .reconnecting = state else { return }
+        retryTask?.cancel()
+        begin()
+    }
+
+    /// После сна ssh ещё жив, но соединение уже мёртвое: ServerAlive заметит это только через минуту
+    func systemDidWake() {
+        guard wanted else { return }
+        switch state {
+        case .connected:
+            log(.info, L("ssh.log.wake"))
+            teardown()
+            begin()
+        case .reconnecting:
+            retryNow()
+        default:
+            break
         }
     }
 
@@ -75,7 +143,8 @@ final class Tunnel: ObservableObject {
         stderrLog = ""
         stopping = false
         if isLocalPortOpen(server.localPort) {
-            state = .failed(L("ssh.localPortBusy.message \(server.localPort)"))
+            // Только что закрытый ssh мог ещё не отпустить порт
+            fail(L("ssh.localPortBusy.message \(server.localPort)"), transient: true)
             return
         }
         state = .connecting
@@ -93,7 +162,7 @@ final class Tunnel: ObservableObject {
             guard let pass = Secrets.get(account: server.sshSecretAccount), !pass.isEmpty,
                 let exe = Bundle.main.executablePath, let fifo = AskpassChannel.make(secret: pass)
             else {
-                state = .failed(L("ssh.noPassword"))
+                fail(L("ssh.noPassword"), transient: false)
                 return
             }
             env["SSH_ASKPASS"] = exe
@@ -122,7 +191,7 @@ final class Tunnel: ObservableObject {
         do {
             try p.run()
         } catch {
-            state = .failed(L("ssh.launchFailed \(error.localizedDescription)"))
+            fail(L("ssh.launchFailed \(error.localizedDescription)"), transient: false)
             return
         }
         process = p
@@ -196,17 +265,20 @@ final class Tunnel: ObservableObject {
                 let open = await Task.detached { isLocalPortOpen(port) }.value
                 if open {
                     self.log(.success, L("ssh.log.tunnelOpened"))
+                    self.everConnected = true
+                    self.retryTask = nil
+                    self.retryAttempt = 0
                     self.state = .connected
                     self.openPanel()
                     return
                 }
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
-            if self.state == .connecting {
+            if self.state == .connecting, self.process === p {
                 let out = self.cleanLog()
-                self.stop()
+                self.teardown()
                 self.log(.error, L("ssh.timeout"))
-                self.state = .failed(L("ssh.timeout.details \(out)"))
+                self.fail(L("ssh.timeout.details \(out)"), transient: true)
             }
         }
     }
@@ -245,7 +317,8 @@ final class Tunnel: ObservableObject {
             let exit = Int(code)
             let lost = L("ssh.connectionLost \(exit)")
             self.log(.error, out.isEmpty ? lost : "\(e.title): \(firstLine)")
-            self.state = .failed(out.isEmpty ? lost : out)
+            guard self.process == nil, !self.stopping else { return }
+            self.fail(out.isEmpty ? lost : out, transient: SSHError.isTransient(out))
         }
     }
 
@@ -259,12 +332,22 @@ final class Tunnel: ObservableObject {
 
     func stop() {
         if state == .connected { log(.info, L("ssh.log.tunnelClosed")) }
+        wanted = false
+        everConnected = false
+        retryAttempt = 0
+        teardown()
+        state = .idle
+    }
+
+    /// Закрыть ssh и панель, не меняя намерения пользователя
+    private func teardown() {
+        retryTask?.cancel()
+        retryTask = nil
         stopping = true
         panel?.shutdown()
         panel = nil
         panelExposed = false
         stopProcess()
-        state = .idle
     }
 
     private func stopProcess() {

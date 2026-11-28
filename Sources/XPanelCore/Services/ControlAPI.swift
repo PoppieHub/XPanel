@@ -115,6 +115,7 @@ final class ControlAPI {
         case .needsTrust: return "needs_trust"
         case .connecting: return "connecting"
         case .connected: return "connected"
+        case .reconnecting: return "reconnecting"
         case .failed: return "failed"
         }
     }
