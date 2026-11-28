@@ -1,0 +1,3 @@
+import XPanelCore
+
+XPanelEntry.run()

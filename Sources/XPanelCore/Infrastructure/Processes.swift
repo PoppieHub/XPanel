@@ -1,0 +1,43 @@
+import Darwin
+import Foundation
+
+struct ProcResult { let code: Int32; let out: String }
+
+/// Запуск утилиты без шелла: аргументы передаются массивом
+func runTool(_ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:]) async -> ProcResult {
+    await Task.detached {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        p.standardInput = FileHandle.nullDevice
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        var env = ProcessInfo.processInfo.environment
+        for k in ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"] { env.removeValue(forKey: k) }
+        env.merge(extra) { _, new in new }
+        p.environment = env
+        do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
+        let deadline = DispatchTime.now() + timeout
+        DispatchQueue.global().asyncAfter(deadline: deadline) { if p.isRunning { p.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return ProcResult(code: p.terminationStatus, out: String(data: data, encoding: .utf8) ?? "")
+    }.value
+}
+
+func isLocalPortOpen(_ port: Int) -> Bool {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { return false }
+    defer { close(fd) }
+    var addr = sockaddr_in()
+    addr.sin_family = sa_family_t(AF_INET)
+    addr.sin_port = in_port_t(UInt16(port).bigEndian)
+    addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+    let r = withUnsafePointer(to: &addr) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+        }
+    }
+    return r == 0
+}

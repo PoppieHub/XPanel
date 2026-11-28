@@ -1,0 +1,84 @@
+import CoreFoundation
+import Foundation
+
+struct MCPTool {
+    let name: String
+    let description: String
+    var required: [String] = ["server"]
+    var optional: [String] = []
+    var readOnly = false
+
+    static let all = [
+        Self(name: "list_servers", description: "List configured servers and their connection state.", required: [], readOnly: true),
+        Self(
+            name: "add_server", description: "Add a server to XPanel. Enter any credentials in XPanel.", required: ["name", "host"],
+            optional: ["user", "ssh_port", "key_path", "auth", "panel_port", "panel_path", "https"]),
+        Self(name: "connect_server", description: "Connect to a configured server. Follow any next step in the result."),
+        Self(name: "disconnect_server", description: "Disconnect a server."),
+        Self(name: "server_status", description: "Read resource usage and Xray status for a connected server.", readOnly: true),
+        Self(name: "list_inbounds", description: "List inbounds on a connected server.", readOnly: true),
+        Self(name: "list_clients", description: "List clients on a connected server.", readOnly: true),
+        Self(name: "list_tariffs", description: "List access tariffs for a connected server.", readOnly: true),
+        Self(name: "issue_access", description: "Issue access using a tariff ID or name.", required: ["server", "tariff", "people"]),
+        Self(
+            name: "renew_client", description: "Renew a client using a tariff name or individual renewal options.",
+            required: ["server", "email"], optional: ["tariff", "days", "add_gb", "unlimited", "reset_traffic"]),
+        Self(name: "set_client_enabled", description: "Enable or disable a client.", required: ["server", "email", "enabled"]),
+        Self(
+            name: "delete_client", description: "Delete a client after confirmation in the XPanel window.", required: ["server", "email"]),
+        Self(name: "restart_xray", description: "Restart Xray on a connected server."),
+        Self(name: "stop_xray", description: "Stop Xray after confirmation in the XPanel window."),
+    ]
+
+    var definition: [String: Any] {
+        let properties = Dictionary(uniqueKeysWithValues: (required + optional).map { ($0, Self.property($0)) })
+        return [
+            "name": name, "description": description, "annotations": ["readOnlyHint": readOnly],
+            "inputSchema": ["type": "object", "properties": properties, "required": required, "additionalProperties": false],
+        ]
+    }
+
+    func argumentError(_ arguments: [String: Any]) -> String? {
+        for key in required where arguments[key] == nil { return "Missing required argument: \(key)" }
+        for (key, value) in arguments {
+            guard required.contains(key) || optional.contains(key) else { return "Unknown argument: \(key)" }
+            guard Self.accepts(value, for: key) else { return "Invalid value for argument: \(key)" }
+        }
+        if name == "renew_client", arguments["tariff"] != nil, arguments.keys.count > required.count + 1 {
+            return "Use either a tariff or individual renewal options."
+        }
+        return nil
+    }
+
+    private static func property(_ key: String) -> [String: Any] {
+        switch key {
+        case "server": return ["type": "string", "description": "XPanel server ID or name."]
+        case "auth": return ["type": "string", "enum": ["key", "password"]]
+        case "people": return ["type": "array", "minItems": 1, "items": ["type": "string"]]
+        case "ssh_port", "panel_port": return ["type": "integer", "minimum": 1, "maximum": 65_535]
+        case "days": return ["type": "integer", "minimum": 0, "maximum": Renewal.maxDays]
+        case "add_gb": return ["type": "number", "minimum": 0, "maximum": Renewal.maxGB]
+        case "https", "enabled", "unlimited", "reset_traffic": return ["type": "boolean"]
+        default: return ["type": "string"]
+        }
+    }
+
+    static func isBoolean(_ number: NSNumber) -> Bool { CFGetTypeID(number) == CFBooleanGetTypeID() }
+
+    private static func accepts(_ value: Any, for key: String) -> Bool {
+        let schema = property(key)
+        switch schema["type"] as? String {
+        case "boolean": return (value as? NSNumber).map(isBoolean) == true
+        case "array": return (value as? [String]).map { !$0.isEmpty } == true
+        case "integer", "number":
+            guard let number = value as? NSNumber, !isBoolean(number) else { return false }
+            let scalar = number.doubleValue
+            if schema["type"] as? String == "integer", scalar.rounded() != scalar { return false }
+            let min = (schema["minimum"] as? NSNumber)?.doubleValue ?? 0
+            return scalar >= min && scalar <= (schema["maximum"] as? NSNumber)?.doubleValue ?? 0
+        default:
+            guard let string = value as? String else { return false }
+            return (schema["enum"] as? [String]).map { $0.contains(string) } ?? true
+        }
+    }
+}

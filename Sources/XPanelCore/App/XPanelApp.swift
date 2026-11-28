@@ -1,0 +1,229 @@
+import AppKit
+import Darwin
+import Foundation
+import LocalAuthentication
+import SwiftUI
+
+/// Блокировка окна после сна или блокировки экрана Mac (при запуске не спрашивает: Mac уже разблокирован)
+@MainActor
+@Observable
+final class AppLock {
+    var locked = false
+    @ObservationIgnored private var authenticating = false
+
+    func lockIfEnabled(_ enabled: Bool) { if enabled { locked = true } }
+
+    func unlock() {
+        guard locked, !authenticating else { return }
+        authenticating = true
+        Task { @MainActor in
+            defer { authenticating = false }
+            // Пароли ещё не открыты — один общий запрос и для окна, и для паролей (второе окно Touch ID не появится)
+            if Secrets.needsUnlock {
+                if await Secrets.unlock(reason: L("lock.reason.withPasswords")) { locked = false }
+                return
+            }
+            let ctx = LAContext()
+            ctx.localizedFallbackTitle = L("lock.enterPassword")
+            let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("lock.reason")) { ok, _ in c.resume(returning: ok) }
+            }
+            if ok { locked = false }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var onTerminate: (() -> Void)?
+    var onScreenLock: (() -> Void)?
+    var onActivityChange: ((Bool) -> Void)?
+    private var observers: [NSObjectProtocol] = []
+    private var sigSource: DispatchSourceSignal?
+    private var menuObserver: NSObjectProtocol?
+
+    /// «Вид» управляет тулбаром и боковой панелью, которых в приложении нет.
+    /// Меню «Вид» узнаём по командам, а не по заголовку: заголовок AppKit переводит на язык системы, а не XPanel.
+    /// Меню «Окно» пропускаем — без «Вида» AppKit переносит туда «Полноэкранный режим».
+    private func removeViewMenu() {
+        guard let main = NSApp.mainMenu else { return }
+        let viewActions: Set<Selector> = [
+            #selector(NSWindow.toggleFullScreen(_:)), #selector(NSSplitViewController.toggleSidebar(_:)),
+            #selector(NSWindow.toggleToolbarShown(_:)), #selector(NSWindow.runToolbarCustomizationPalette(_:)),
+        ]
+        for item in main.items {
+            guard let menu = item.submenu, menu !== NSApp.windowsMenu, menu !== NSApp.helpMenu, item !== main.items.first else { continue }
+            let byActions = menu.items.contains { $0.action.map(viewActions.contains) ?? false }
+            if byActions || [L("app.menu.view"), "View"].contains(menu.title) { main.removeItem(item) }
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let ws = NSWorkspace.shared.notificationCenter
+        for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            observers.append(ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.onScreenLock?() })
+        }
+        let nc = NotificationCenter.default
+        observers.append(
+            nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.onActivityChange?(true)
+            })
+        observers.append(
+            nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.onActivityChange?(false)
+            })
+        DispatchQueue.main.async { self.removeViewMenu() }
+        // SwiftUI пересобирает строку меню — убираем снова, когда меню появляется
+        menuObserver = NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) {
+            [weak self] n in
+            guard (n.object as? NSMenu) === NSApp.mainMenu else { return }
+            DispatchQueue.main.async { self?.removeViewMenu() }
+        }
+        // pkill / завершение системой: закрыть туннели, а не оставлять висящие ssh
+        signal(SIGTERM, SIG_IGN)
+        let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        src.setEventHandler { [weak self] in
+            self?.onTerminate?()
+            exit(0)
+        }
+        src.resume()
+        sigSource = src
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+    func applicationWillTerminate(_ notification: Notification) { onTerminate?() }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+public enum XPanelEntry {
+    public static func run() {
+        Askpass.runIfNeeded()  // режим SSH_ASKPASS: отдать пароль и выйти
+        if CommandLine.arguments.dropFirst().first == "--mcp" {
+            MCPBridge.run(path: ControlSocket.defaultPath)
+            return
+        }
+        if ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil {
+            // Демо и снимки не трогают настоящие данные, пароли и Touch ID
+            AppPaths.support = FileManager.default.temporaryDirectory.appendingPathComponent("xpanel-demo-\(UUID().uuidString)")
+            Secrets.memoryOnly = true
+            TariffStore.defaults = UserDefaults(suiteName: "xpanel.demo.\(UUID().uuidString)")!
+        }
+        // Восстановление окон AppKit привязано к типу содержимого SwiftUI: после обновления оно не находит окно,
+        // и XPanel запускается без окна. Размер и положение окна запоминаются отдельно.
+        UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
+        if Snapshot.dir != nil { MainActor.assumeIsolated { Snapshot.run() } }
+        if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == nil { TunnelRegistry.cleanupStaleSync() }
+        XPanelApp.main()
+    }
+}
+
+struct XPanelApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @StateObject private var store = DemoServers.enabled ? ServerStore.preview(DemoServers.list()) : ServerStore()
+    @StateObject private var tunnels = TunnelManager()
+    @StateObject private var theme = ThemeStore()
+    @State private var lock = AppLock()
+    @State private var updates = AppUpdates()
+    @StateObject private var ui = UIState()
+
+    var body: some Scene {
+        WindowGroup("XPanel") {
+            mainWindow.toolbar {
+                if updates.configured, ui.route == .about, !lock.locked {
+                    if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
+                    updateToolbar
+                }
+            }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("app.menu.settings") { ui.route = .appSettings }
+                    .keyboardShortcut(",")
+                Button("app.menu.lock") { lock.locked = true }
+                    .keyboardShortcut("l", modifiers: [.command, .control])
+                    .disabled(!theme.requireUnlock)
+            }
+            CommandGroup(replacing: .newItem) {
+                Button("app.menu.newServer") { ui.route = .newServer }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+            CommandGroup(replacing: .appInfo) {
+                Button("app.about") { ui.route = .about }
+                if updates.configured { Button("updates.check") { updates.check() } }
+            }
+            ServerCommands(ui: ui, store: store, tunnels: tunnels)
+            CommandGroup(replacing: .help) {}
+            CommandGroup(replacing: .toolbar) {}
+            CommandGroup(replacing: .sidebar) {}
+        }
+    }
+
+    private var updateToolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                updates.check()
+            } label: {
+                Label("updates.check", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.automatic)
+            .help("updates.check")
+        }
+    }
+
+    private var mainWindow: some View {
+        ZStack {
+            RootView(updates: updates)
+                .blur(radius: lock.locked ? 24 : 0)
+                .allowsHitTesting(!lock.locked)
+            if lock.locked { LockView(lock: lock) }
+            ConfirmOverlay()
+            ControlSwitch()
+        }
+        .buttonStyle(.ds(.secondary))
+        .toggleStyle(.ds)
+        .environmentObject(store)
+        .environmentObject(tunnels)
+        .environmentObject(theme)
+        .environmentObject(ui)
+        .tint(theme.current.accent)
+        .frame(minWidth: 760, minHeight: 540)
+        .onAppear {
+            theme.apply()
+            updates.start()
+            let t = tunnels
+            appDelegate.onTerminate = {
+                MainActor.assumeIsolated {
+                    ControlHost.shared.stop()
+                    t.stopAll()
+                }
+            }
+            let l = lock
+            appDelegate.onScreenLock = { MainActor.assumeIsolated { l.lockIfEnabled(theme.requireUnlock) } }
+            appDelegate.onActivityChange = { active in
+                MainActor.assumeIsolated {
+                    t.appActivityChanged(active)
+                    if active, l.locked { l.unlock() }
+                }
+            }
+        }
+        .onChange(of: theme.requireUnlock) { if !theme.requireUnlock { lock.locked = false } }
+    }
+}
+
+struct LockView: View {
+    @EnvironmentObject var theme: ThemeStore
+    let lock: AppLock
+    var body: some View {
+        ZStack {
+            theme.current.canvas.opacity(0.85).ignoresSafeArea()
+            StateScreen(title: L("lock.title")) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
+            } actions: {
+                Button("lock.unlock") { lock.unlock() }
+                    .buttonStyle(.ds(.primary, .large))
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+}

@@ -1,0 +1,172 @@
+import Foundation
+
+enum ServiceState: Equatable {
+    case running, restarting, updating, stopped
+}
+
+enum RemoteCommand {
+    case startPanel, stopPanel
+    /// Только фиксированные строки: в удалённый шелл не попадает ничего из ввода
+    var line: String { self == .startPanel ? "x-ui start" : "x-ui stop" }
+}
+
+struct PanelUpdateInfo: Equatable {
+    var current: String
+    var latest: String
+    var available: Bool
+}
+
+extension PanelSession {
+    nonisolated(unsafe) static var serviceWaitInterval: UInt64 = 2_000_000_000
+    nonisolated(unsafe) static var serviceWaitAttempts = 45
+    /// Обновление ставит пакеты и качает релиз — до 6 минут
+    nonisolated(unsafe) static var updateWaitAttempts = 180
+
+    private var serverMethod: String { serverPrefix == "server/" ? "POST" : "GET" }
+
+    func xrayVersions() async throws -> [String] {
+        try await api.call(serverMethod, serverPrefix + "getXrayVersion").array.compactMap(\.string)
+    }
+
+    func installXray(_ version: String) async {
+        guard version.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil else { return }
+        let ok = await perform(L("service.xray.installed \(version)"), key: "xray", reload: false) {
+            try await api.call("POST", serverPrefix + "installXray/\(version)")
+        }
+        if ok { await refreshStatus() }
+    }
+
+    /// nil — панель не умеет проверять обновления (2.x) или GitHub недоступен с сервера
+    func panelUpdateInfo() async -> PanelUpdateInfo? {
+        if let previewUpdate { return previewUpdate }
+        guard isV3, let j = try? await api.call("GET", "panel/api/server/getPanelUpdateInfo") else { return nil }
+        return PanelUpdateInfo(current: j["currentVersion"].str, latest: j["latestVersion"].str, available: j["updateAvailable"].bool)
+    }
+
+    func updatePanel() async {
+        guard begin("panel") else { return }
+        defer { busy.remove("panel") }
+        let runId: String
+        do {
+            runId = try await api.call("POST", "panel/api/server/updatePanel")["runId"].str
+        } catch {
+            fail(L("service.panel.updateNotStarted \(error.localizedDescription)"))
+            return
+        }
+        log(.info, L("service.panel.updateStarted"))
+        stopPolling()
+        service = .updating
+        for _ in 0..<Self.updateWaitAttempts {
+            try? await Task.sleep(nanoseconds: Self.serviceWaitInterval)
+            guard let j = try? await api.call("GET", "panel/api/server/getUpdateStatus"), j["runId"].str == runId else { continue }
+            switch j["state"].str {
+            case "success":
+                await resume()
+                done(L("service.panel.updated"))
+                return
+            case "failed":
+                await resume()
+                let exit = j["exitCode"].int
+                fail(L("service.panel.updateFailed \(exit)"))
+                return
+            default: continue
+            }
+        }
+        await resume()
+        fail(L("service.panel.updateTimeout"))
+    }
+
+    func restartPanel() async {
+        guard begin("panel") else { return }
+        defer { busy.remove("panel") }
+        do {
+            try await api.call("POST", isV3 ? "panel/api/setting/restartPanel" : "panel/setting/restartPanel")
+        } catch {
+            fail(L("service.panel.restartFailed \(error.localizedDescription)"))
+            return
+        }
+        stopPolling()
+        service = .restarting
+        // Панель уходит на перезапуск через 3 с после ответа
+        try? await Task.sleep(nanoseconds: Self.serviceWaitInterval * 2)
+        if await waitForPanel() {
+            await resume()
+            done(L("service.panel.restarted"))
+        } else {
+            await resume()
+            fail(L("service.panel.noResponseAfterRestart"))
+        }
+    }
+
+    func stopService() async {
+        guard let remote, begin("panel") else { return }
+        defer { busy.remove("panel") }
+        let r = await remote(.stopPanel)
+        guard r.code == 0 else { fail(Self.remoteError(r)); return }
+        stopPolling()
+        service = .stopped
+        restoreXrayState("stop")
+        show(L("service.panel.stopped"))
+        log(.warning, L("service.panel.stoppedLog"))
+    }
+
+    func startService() async {
+        guard let remote, begin("panel") else { return }
+        defer { busy.remove("panel") }
+        let r = await remote(.startPanel)
+        guard r.code == 0 else { fail(Self.remoteError(r)); return }
+        service = .restarting
+        if await waitForPanel() {
+            await resume()
+            done(L("service.panel.started"))
+        } else {
+            service = .stopped
+            fail(L("service.panel.noResponseAfterStart"))
+        }
+    }
+
+    static func remoteError(_ r: ProcResult) -> String {
+        let out = r.out.trimmingCharacters(in: .whitespacesAndNewlines)
+        let low = out.lowercased()
+        if low.contains("command not found") || low.contains("not found") && low.contains("x-ui") {
+            return L("errors.remote.noXui")
+        }
+        if low.contains("root privilege") || low.contains("must be root") || low.contains("permission denied") && !low.contains("publickey")
+        {
+            return L("errors.remote.needsRoot")
+        }
+        let code = Int(r.code), tail = String(out.suffix(300))
+        if out.isEmpty { return L("errors.remote.exitCode \(code)") }
+        return L("errors.remote.failed \(tail)")
+    }
+
+    private func begin(_ key: String) -> Bool {
+        guard !busy.contains(key) else { return false }
+        busy.insert(key)
+        return true
+    }
+
+    private func done(_ text: String) {
+        show(text)
+        log(.success, text)
+    }
+
+    private func fail(_ text: String) {
+        show(text, error: true)
+        log(.error, text)
+    }
+
+    private func resume() async {
+        service = .running
+        await refreshAll()
+        startPolling()
+    }
+
+    private func waitForPanel() async -> Bool {
+        for _ in 0..<Self.serviceWaitAttempts {
+            if (try? await api.call(serverMethod, serverPrefix + "status")) != nil { return true }
+            try? await Task.sleep(nanoseconds: Self.serviceWaitInterval)
+        }
+        return false
+    }
+}
