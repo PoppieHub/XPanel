@@ -32,6 +32,9 @@ struct TableCard<Header: View, Rows: View>: View {
     @EnvironmentObject var theme: ThemeStore
     @ViewBuilder var header: Header
     @ViewBuilder var rows: Rows
+    private static var top: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: Space.radius, topTrailingRadius: Space.radius, style: .continuous)
+    }
 
     var body: some View {
         ListCard {
@@ -44,8 +47,12 @@ struct TableCard<Header: View, Rows: View>: View {
                         .foregroundStyle(theme.current.muted)
                         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(theme.current.surface)
                         .overlay(alignment: .bottom) { Rectangle().fill(theme.current.line).frame(height: 1) }
+                        // Закреплённая шапка остаётся верхом карточки: те же скруглённые углы и обводка,
+                        // под углами — фон страницы, чтобы строки не просвечивали
+                        .background(theme.current.surface, in: Self.top)
+                        .overlay(Self.top.stroke(theme.current.line, lineWidth: 1))
+                        .background(theme.current.canvas)
                 }
             }
         }
