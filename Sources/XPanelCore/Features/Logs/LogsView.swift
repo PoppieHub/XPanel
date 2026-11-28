@@ -41,44 +41,42 @@ struct LogsView: View {
                     accessOffCard.padding(.horizontal, Space.page).padding(.bottom, Space.page)
                 }
             } else if m.kind == .xray {
-                DSScroll {
-                    TableCard {
+                TableCard {
+                    HStack(spacing: 14) {
+                        Text("logs.column.time").frame(width: 150, alignment: .leading)
+                        Text("logs.column.client").frame(width: 120, alignment: .leading)
+                        if m.width > 820 { Text("logs.column.from").frame(width: 160, alignment: .leading) }
+                        Text("logs.column.to").frame(maxWidth: .infinity, alignment: .leading)
+                        if m.width > 680 { Text("logs.column.outbound").frame(width: 80, alignment: .leading) }
+                    }
+                } rows: {
+                    ForEach(filteredXray) { e in
                         HStack(spacing: 14) {
-                            Text("logs.column.time").frame(width: 150, alignment: .leading)
-                            Text("logs.column.client").frame(width: 120, alignment: .leading)
-                            if m.width > 820 { Text("logs.column.from").frame(width: 160, alignment: .leading) }
-                            Text("logs.column.to").frame(maxWidth: .infinity, alignment: .leading)
-                            if m.width > 680 { Text("logs.column.outbound").frame(width: 80, alignment: .leading) }
-                        }
-                    } rows: {
-                        ForEach(filteredXray) { e in
-                            HStack(spacing: 14) {
-                                Text(e.displayTime).frame(width: 150, alignment: .leading).foregroundStyle(theme.current.muted)
-                                Text(e.email).frame(width: 120, alignment: .leading).foregroundStyle(theme.current.ink)
-                                if m.width > 820 {
-                                    Text(e.from).frame(width: 160, alignment: .leading).foregroundStyle(theme.current.muted)
-                                }
-                                Text(e.to).frame(maxWidth: .infinity, alignment: .leading)
-                                    .foregroundStyle(e.blocked ? Tone.danger : theme.current.ink)
-                                if m.width > 680 {
-                                    Text(e.outbound).frame(width: 80, alignment: .leading).foregroundStyle(theme.current.muted)
-                                }
+                            Text(e.displayTime).frame(width: 150, alignment: .leading).foregroundStyle(theme.current.muted)
+                            Text(e.email).frame(width: 120, alignment: .leading).foregroundStyle(theme.current.ink)
+                            if m.width > 820 {
+                                Text(e.from).frame(width: 160, alignment: .leading).foregroundStyle(theme.current.muted)
                             }
-                            .font(Typo.monoSmall)
-                            .lineLimit(1).truncationMode(.middle)
-                            .textSelection(.enabled)
-                            .padding(.horizontal, 18).padding(.vertical, 8)
-                        }
-                        if filteredXray.isEmpty && !m.loading {
-                            if m.filter.isEmpty {
-                                EmptyState(icon: "text.alignleft", title: L("logs.empty.title"), message: L("logs.empty.message"))
-                            } else {
-                                EmptyState(icon: "magnifyingglass", title: L("logs.noMatches"))
+                            Text(e.to).frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(e.blocked ? Tone.danger : theme.current.ink)
+                            if m.width > 680 {
+                                Text(e.outbound).frame(width: 80, alignment: .leading).foregroundStyle(theme.current.muted)
                             }
+                        }
+                        .font(Typo.monoSmall)
+                        .lineLimit(1).truncationMode(.middle)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 18).padding(.vertical, 8)
+                    }
+                    if filteredXray.isEmpty && !m.loading {
+                        if m.filter.isEmpty {
+                            EmptyState(icon: "text.alignleft", title: L("logs.empty.title"), message: L("logs.empty.message"))
+                        } else {
+                            EmptyState(icon: "magnifyingglass", title: L("logs.noMatches"))
                         }
                     }
-                    .padding(.horizontal, Space.page).padding(.bottom, Space.page)
                 }
+                .padding(.horizontal, Space.page).padding(.bottom, Space.page)
             } else {
                 DSScroll {
                     ListCard {

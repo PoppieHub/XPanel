@@ -83,34 +83,32 @@ struct ClientsView: View {
                 .disabled(!session.inbounds.contains { $0.hasClients })
             }
 
-            DSScroll {
-                TableCard {
-                    ClientColumnsHeader(compact: ui.compactColumns)
-                } rows: {
-                    ForEach(Array(visibleRows.enumerated()), id: \.element.id) { i, c in
-                        if i > 0 { RowDivider(inset: 44) }
-                        ClientRowView(
-                            client: c, session: session, selected: ui.selection.contains(c.email), compact: ui.compactColumns,
-                            select: {
-                                ui.selection = [c.email]
-                                listFocused = true
-                            },
-                            open: {
-                                ui.selection = [c.email]; ui.panel = .share(c)
-                            },
-                            menu: { menu(c) }
-                        )
-                    }
-                    if visibleRows.isEmpty && session.loadedData {
-                        if ui.search.isEmpty {
-                            EmptyState(icon: "person.2", title: L("clients.empty.title"), message: L("clients.empty.message"))
-                        } else {
-                            EmptyState(icon: "magnifyingglass", title: L("clients.notFound"))
-                        }
+            TableCard {
+                ClientColumnsHeader(compact: ui.compactColumns)
+            } rows: {
+                ForEach(Array(visibleRows.enumerated()), id: \.element.id) { i, c in
+                    if i > 0 { RowDivider(inset: 44) }
+                    ClientRowView(
+                        client: c, session: session, selected: ui.selection.contains(c.email), compact: ui.compactColumns,
+                        select: {
+                            ui.selection = [c.email]
+                            listFocused = true
+                        },
+                        open: {
+                            ui.selection = [c.email]; ui.panel = .share(c)
+                        },
+                        menu: { menu(c) }
+                    )
+                }
+                if visibleRows.isEmpty && session.loadedData {
+                    if ui.search.isEmpty {
+                        EmptyState(icon: "person.2", title: L("clients.empty.title"), message: L("clients.empty.message"))
+                    } else {
+                        EmptyState(icon: "magnifyingglass", title: L("clients.notFound"))
                     }
                 }
-                .padding(.horizontal, Space.page).padding(.bottom, Space.page)
             }
+            .padding(.horizontal, Space.page).padding(.bottom, Space.page)
             .focusable()
             .focused($listFocused)
             .focusEffectDisabled()

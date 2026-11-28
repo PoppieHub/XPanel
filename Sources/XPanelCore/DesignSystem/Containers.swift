@@ -27,35 +27,26 @@ struct ListCard<Content: View>: View {
     }
 }
 
-/// Таблица в карточке: строка заголовков колонок остаётся видна при прокрутке длинного списка
+/// Таблица в карточке: заголовки колонок стоят на месте, прокручиваются только строки внутри карточки.
+/// Карточка занимает высоту до низа страницы, а короткий список — по содержимому.
 struct TableCard<Header: View, Rows: View>: View {
     @EnvironmentObject var theme: ThemeStore
     @ViewBuilder var header: Header
     @ViewBuilder var rows: Rows
-    private static var top: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: Space.radius, topTrailingRadius: Space.radius, style: .continuous)
-    }
 
     var body: some View {
         ListCard {
-            LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                Section {
-                    rows
-                } header: {
-                    header
-                        .font(Typo.caption.weight(.medium))
-                        .foregroundStyle(theme.current.muted)
-                        .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(alignment: .bottom) { Rectangle().fill(theme.current.line).frame(height: 1) }
-                        // Закреплённая шапка остаётся верхом карточки: те же скруглённые углы и обводка,
-                        // под углами — фон страницы, чтобы строки не просвечивали
-                        .background(theme.current.surface, in: Self.top)
-                        .overlay(Self.top.stroke(theme.current.line, lineWidth: 1))
-                        .background(theme.current.canvas)
-                }
+            header
+                .font(Typo.caption.weight(.medium))
+                .foregroundStyle(theme.current.muted)
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottom) { Rectangle().fill(theme.current.line).frame(height: 1) }
+            DSScroll(fitsContent: true) {
+                LazyVStack(spacing: 0) { rows }
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 

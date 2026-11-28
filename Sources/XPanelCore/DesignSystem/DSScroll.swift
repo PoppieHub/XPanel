@@ -3,7 +3,10 @@ import SwiftUI
 
 struct DSScroll<Content: View>: View {
     @EnvironmentObject var theme: ThemeStore
+    /// Не выше содержимого: короткая таблица не растягивает карточку до низа окна
+    var fitsContent = false
     @ViewBuilder var content: Content
+    @State private var contentHeight: CGFloat?
     @StateObject private var pos = DSScrollPosition()
     // Не наблюдаем: смещение меняется каждый кадр прокрутки, перерисовываться должен только ползунок
     @StateObject private var holder = DSScrollHolder()
@@ -21,6 +24,12 @@ struct DSScroll<Content: View>: View {
             } action: { _, m in
                 if m != s.m { s.m = m; s.flash() }
             }
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentSize.height
+            } action: { _, h in
+                if fitsContent, h != contentHeight { contentHeight = h }
+            }
+            .frame(maxHeight: fitsContent ? (contentHeight ?? .infinity) : .infinity)
             .overlay(alignment: .topTrailing) { DSScrollThumb(s: s, pos: pos) }
             .onHover {
                 s.hoverArea = $0; if $0 { s.flash() }
