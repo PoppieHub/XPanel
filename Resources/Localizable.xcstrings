@@ -1590,6 +1590,22 @@
         }
       }
     },
+    "clients.row.actions %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действия для %@"
+          }
+        }
+      }
+    },
     "clients.row.lastSeen %@ %@": {
       "localizations": {
         "en": {

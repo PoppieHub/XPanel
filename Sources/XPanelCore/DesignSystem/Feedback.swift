@@ -181,6 +181,7 @@ struct ConfirmOverlay: View {
                     .ignoresSafeArea()
                     .backdropDismiss { center.dismiss() }
                     .transition(.opacity)
+                    .zIndex(1)
                 VStack(alignment: .leading, spacing: 16) {
                     ZStack {
                         Circle().fill((r.destructive ? Tone.danger : theme.current.accent).opacity(0.14))
@@ -217,6 +218,7 @@ struct ConfirmOverlay: View {
                 .shadow(color: .black.opacity(0.25), radius: 30, y: 12)
                 .transition(.scale(scale: 0.94).combined(with: .opacity))
                 .id(r.id)
+                .zIndex(2)
             }
         }
         .animation(.spring(duration: 0.28), value: center.current?.id)

@@ -4,15 +4,18 @@ import SwiftUI
 struct InboundsView: View {
     @EnvironmentObject var theme: ThemeStore
     let session: PanelSession
+    var notice: ExposedNotice?
     @StateObject private var ui = InboundsUI()
 
     var body: some View {
-        SidePanelHost(isOpen: ui.panel != nil, width: 460, onClose: { ui.panel = nil }) {
-            list
-        } panel: {
-            if let p = ui.panel {
-                InboundEditorPanel(session: session, mode: p, onClose: { ui.panel = nil }).id(p.id)
+        SidePanelHost(item: ui.panel, width: { _ in 460 }, onClose: { ui.panel = nil }) {
+            VStack(spacing: 0) {
+                notice
+                list
             }
+            .onAppear { if Stress.rounds != nil { Stress.inbounds = ui } }
+        } panel: { panel in
+            InboundEditorPanel(session: session, mode: panel, onClose: { ui.panel = nil }).id(panel.id)
         }
     }
 

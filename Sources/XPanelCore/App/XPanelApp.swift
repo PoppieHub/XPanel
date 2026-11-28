@@ -177,9 +177,9 @@ struct XPanelApp: App {
                 .blur(radius: lock.locked ? 24 : 0)
                 .allowsHitTesting(!lock.locked)
             if lock.locked { LockView(lock: lock) }
-            ConfirmOverlay()
             ControlSwitch()
         }
+        .overlay { ConfirmOverlay() }
         .buttonStyle(.ds(.secondary))
         .toggleStyle(.ds)
         .environmentObject(store)

@@ -26,14 +26,7 @@ struct PanelRoot: View {
             case .ready:
                 switch session.service {
                 case .running:
-                    VStack(spacing: 0) {
-                        if tunnel.panelExposed {
-                            ExposedNotice(port: server.panelPort, dismiss: { tunnel.panelExposed = false })
-                                .padding(.horizontal, Space.page).padding(.top, 16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        content
-                    }
+                    content
                 case .restarting:
                     ConnectingView(title: L("panel.restarting.title"), detail: L("panel.restarting.detail"))
                 case .updating:
@@ -52,12 +45,20 @@ struct PanelRoot: View {
     }
 
     @ViewBuilder private var content: some View {
+        let notice = tunnel.panelExposed ? ExposedNotice(port: server.panelPort, dismiss: { tunnel.panelExposed = false }) : nil
         switch session.tab {
-        case .overview: OverviewView(session: session)
-        case .inbounds: InboundsView(session: session)
-        case .clients: ClientsView(session: session)
-        case .logs: LogsView(session: session)
-        case .web: WebPanelView(session: session)
+        case .inbounds: InboundsView(session: session, notice: notice)
+        case .clients: ClientsView(session: session, notice: notice)
+        case .overview: withNotice(notice, OverviewView(session: session))
+        case .logs: withNotice(notice, LogsView(session: session))
+        case .web: withNotice(notice, WebPanelView(session: session))
+        }
+    }
+
+    private func withNotice<Content: View>(_ notice: ExposedNotice?, _ content: Content) -> some View {
+        VStack(spacing: 0) {
+            notice
+            content
         }
     }
 }
@@ -96,5 +97,7 @@ struct ExposedNotice: View {
                     .frame(width: 320)
                 }
         }
+        .padding(.horizontal, Space.page).padding(.top, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

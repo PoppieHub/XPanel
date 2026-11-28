@@ -13,13 +13,14 @@ final class ClientsUI {
         case renew(String)
     }
     var filterInbound: Int = 0
-    var width: CGFloat = 1000
+    var compactColumns = false
 
 }
 
 struct ClientsView: View {
     @EnvironmentObject var theme: ThemeStore
     let session: PanelSession
+    var notice: ExposedNotice?
     @State private var ui = ClientsUI()
     @FocusState private var listFocused: Bool
 
@@ -32,30 +33,32 @@ struct ClientsView: View {
     }
 
     var body: some View {
-        SidePanelHost(isOpen: ui.panel != nil, width: ui.panel == .issue ? 460 : 380, onClose: { ui.panel = nil }) {
-            list.onAppear {
-                if let f = session.clientsFilter { ui.filterInbound = f; session.clientsFilter = nil }
+        SidePanelHost(item: ui.panel, width: { $0 == .issue ? 460 : 380 }, onClose: { ui.panel = nil }) {
+            VStack(spacing: 0) {
+                notice
+                list
             }
-        } panel: {
-            Group {
-                switch ui.panel {
-                case .edit(let c):
-                    ClientEditor(session: session, client: c, onClose: { ui.panel = nil }).id(c?.email ?? "new")
-                case .share(let c):
-                    ShareSheet(session: session, client: c, onClose: { ui.panel = nil }).id(c.email)
-                case .issue:
-                    AccessPanel(session: session, onClose: { ui.panel = nil })
-                case .renew(let email):
-                    RenewPanel(session: session, email: email, onClose: { ui.panel = nil }).id("renew-\(email)")
-                case nil:
-                    EmptyView()
-                }
+            .onAppear {
+                if let f = session.clientsFilter { ui.filterInbound = f; session.clientsFilter = nil }
+                if Stress.rounds != nil { Stress.clients = ui }
+            }
+        } panel: { panel in
+            switch panel {
+            case .edit(let c):
+                ClientEditor(session: session, client: c, onClose: { ui.panel = nil }).id(c?.email ?? "new")
+            case .share(let c):
+                ShareSheet(session: session, client: c, onClose: { ui.panel = nil }).id(c.email)
+            case .issue:
+                AccessPanel(session: session, onClose: { ui.panel = nil })
+            case .renew(let email):
+                RenewPanel(session: session, email: email, onClose: { ui.panel = nil }).id("renew-\(email)")
             }
         }
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let visibleRows = rows
+        return VStack(alignment: .leading, spacing: 0) {
             PageHeader(title: L("clients.title"), subtitle: subtitle) {
                 let _ = SelfShot.hook("newclient") { ui.panel = .edit(nil) }
                 let _ = SelfShot.hook("generator") { ui.panel = .issue }
@@ -82,26 +85,23 @@ struct ClientsView: View {
 
             DSScroll {
                 ListCard {
-                    ClientColumnsHeader(compact: ui.width < 720)
+                    ClientColumnsHeader(compact: ui.compactColumns)
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { i, c in
+                        ForEach(Array(visibleRows.enumerated()), id: \.element.id) { i, c in
                             if i > 0 { RowDivider(inset: 44) }
-                            ClientRowView(client: c, session: session, selected: ui.selection.contains(c.email), compact: ui.width < 720)
-                                .pressable(
-                                    c.email, id: "client:\(c.email)", selected: ui.selection.contains(c.email),
-                                    open: (
-                                        L("clients.open"),
-                                        {
-                                            ui.selection = [c.email]; ui.panel = .share(c)
-                                        }
-                                    )
-                                ) {
+                            ClientRowView(
+                                client: c, session: session, selected: ui.selection.contains(c.email), compact: ui.compactColumns,
+                                select: {
                                     ui.selection = [c.email]
                                     listFocused = true
-                                }
-                                .rowContextMenu { menu(c) }
+                                },
+                                open: {
+                                    ui.selection = [c.email]; ui.panel = .share(c)
+                                },
+                                menu: { menu(c) }
+                            )
                         }
-                        if rows.isEmpty && session.loadedData {
+                        if visibleRows.isEmpty && session.loadedData {
                             if ui.search.isEmpty {
                                 EmptyState(icon: "person.2", title: L("clients.empty.title"), message: L("clients.empty.message"))
                             } else {
@@ -128,10 +128,10 @@ struct ClientsView: View {
                 return .handled
             }
         }
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < 720
         } action: {
-            ui.width = $0
+            ui.compactColumns = $0
         }
     }
 

@@ -126,12 +126,14 @@ struct IconButton: View {
 struct IconMenu: View {
     @EnvironmentObject var theme: ThemeStore
     var systemName = "ellipsis"
+    var vertical = false
     let help: String
     let entries: () -> [MenuEntry]
     @State private var hover = false
     var body: some View {
         NativeMenuButton(entries: entries) {
             Image(systemName: systemName).font(.system(size: 13.5, weight: .medium))
+                .rotationEffect(.degrees(vertical ? 90 : 0))
                 .foregroundStyle(hover ? theme.current.ink : theme.current.muted)
                 .frame(width: 30, height: 30)
                 .background(

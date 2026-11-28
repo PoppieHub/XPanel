@@ -5,6 +5,7 @@ enum ClientCols {
     static let traffic: CGFloat = 190
     static let expiry: CGFloat = 160
     static let toggle: CGFloat = 44
+    static let actions: CGFloat = 30
 }
 
 struct ClientColumnsHeader: View {
@@ -16,6 +17,7 @@ struct ClientColumnsHeader: View {
             Text("clients.column.traffic").frame(width: compact ? 150 : ClientCols.traffic, alignment: .leading)
             if !compact { Text("clients.column.expiry").frame(width: ClientCols.expiry, alignment: .leading) }
             Text("clients.column.enabled").frame(width: ClientCols.toggle, alignment: .trailing)
+            Color.clear.frame(width: ClientCols.actions, height: 1).accessibilityHidden(true)
         }
         .font(Typo.caption.weight(.medium))
         .foregroundStyle(theme.current.muted)
@@ -30,11 +32,34 @@ struct ClientRowView: View {
     let session: PanelSession
     let selected: Bool
     var compact = false
+    let select: () -> Void
+    let open: () -> Void
+    let menu: () -> [MenuEntry]
 
     var body: some View {
         let c = client
-        let online = session.onlines.contains(c.email)
         HStack(spacing: 16) {
+            columns
+                .pressable(c.email, id: "client:\(c.email)", selected: selected, open: (L("clients.open"), open), action: select)
+            Toggle("", isOn: Binding(get: { c.enable }, set: { v in Task { await session.setClient(c, enabled: v) } }))
+                .disabled(session.isBusy("client:\(c.email)"))
+                .labelsHidden().controlSize(.small)
+                .accessibilityLabel(Text(verbatim: c.email))
+                .frame(width: ClientCols.toggle, alignment: .trailing)
+            IconMenu(vertical: true, help: L("clients.row.actions \(c.email)"), entries: menu)
+                .accessibilityIdentifier("client:\(c.email):actions")
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background(selected ? theme.current.accent.opacity(0.12) : .clear)
+        .contentShape(Rectangle())
+        .rowContextMenu(menu)
+        .opacity(c.enable ? 1 : 0.65)
+    }
+
+    private var columns: some View {
+        let c = client
+        let online = session.onlines.contains(c.email)
+        return HStack(spacing: 16) {
             HStack(spacing: 12) {
                 StatusDot(
                     color: online
@@ -71,17 +96,7 @@ struct ClientRowView: View {
                     .foregroundStyle(c.isExpired ? Tone.danger : theme.current.ink)
                     .frame(width: ClientCols.expiry, alignment: .leading)
             }
-
-            Toggle("", isOn: Binding(get: { c.enable }, set: { v in Task { await session.setClient(c, enabled: v) } }))
-                .disabled(session.isBusy("client:\(c.email)"))
-                .labelsHidden().controlSize(.small)
-                .accessibilityLabel(Text(verbatim: c.email))
-                .frame(width: ClientCols.toggle, alignment: .trailing)
         }
-        .padding(.horizontal, 18).padding(.vertical, 14)
-        .background(selected ? theme.current.accent.opacity(0.12) : .clear)
-        .contentShape(Rectangle())
-        .opacity(c.enable ? 1 : 0.65)
     }
 
     private func subtitle(_ online: Bool) -> String {

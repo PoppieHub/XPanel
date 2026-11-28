@@ -33,7 +33,7 @@ func uiSmokeTests() async {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
         let screens = [
             "start", "app-settings", "about", "new-server", "events", "server-settings", "panel", "clients",
-            "confirm", "confirm-long-server", "newclient", "newreality", "generator", "share",
+            "confirm", "confirm-long-server", "newclient", "newreality", "generator", "share", "newclient-exposed", "newreality-exposed",
         ]
         for s in screens {
             for w in [780, 1280] {

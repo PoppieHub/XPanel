@@ -63,6 +63,7 @@ enum SelfShot {
             steps.append(("panel", .panel(s.id))); steps.append(("clients", .panel(s.id))); steps.append(("confirm", .panel(s.id)));
             steps.append(("share", .panel(s.id)))
             steps.append(("newclient", .panel(s.id))); steps.append(("newreality", .panel(s.id)));
+            steps.append(("newclient-exposed", .panel(s.id))); steps.append(("newreality-exposed", .panel(s.id)))
             steps.append(("generator", .panel(s.id))); steps.append(("combo", .panel(s.id))); steps.append(("logs", .panel(s.id)));
             steps.append(("exposed", .panel(s.id))); steps.append(("stopped", .panel(s.id))); steps.append(("starting", .panel(s.id)))
             steps.append(("login", .panel(s.id)))
@@ -126,7 +127,10 @@ enum SelfShot {
                 tunnels.tunnel(for: s).panel?.tab = .overview
             }
             if steps[i].0.hasPrefix("logs"), let s = store.servers.first { tunnels.tunnel(for: s).panel?.tab = .logs }
-            if let s = store.servers.first { tunnels.tunnel(for: s).panelExposed = steps[i].0.hasPrefix("exposed") }
+            if let s = store.servers.first {
+                let name = steps[i].0
+                tunnels.tunnel(for: s).panelExposed = name.hasPrefix("exposed") || name.contains("-exposed")
+            }
             if steps[i].0.hasPrefix("exposed"), let s = store.servers.first { tunnels.tunnel(for: s).panel?.tab = .overview }
             if steps[i].0.hasPrefix("newreality") || steps[i].0.hasPrefix("inbounds"), let s = store.servers.first {
                 tunnels.tunnel(for: s).panel?.tab = .inbounds
@@ -145,6 +149,11 @@ enum SelfShot {
                 p.tab = .inbounds
                 DispatchQueue.main.async {
                     pending = hookName; p.tab = .clients
+                }
+            } else if name.hasPrefix("newreality"), let s = store.servers.first, let p = tunnels.tunnel(for: s).panel {
+                p.tab = .clients
+                DispatchQueue.main.async {
+                    pending = "newreality"; p.tab = .inbounds
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
