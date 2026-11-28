@@ -17,6 +17,8 @@ enum SelfShot {
         return true
     }
 
+    /// Хук панели клиентов пересоздаётся на каждом шаге: иначе шаг зависит от предыдущего
+    /// (с XPANEL_SELFSHOT_ONLY панель не открывалась). Поповер — отдельное окно, его снимаем рядом.
     @MainActor
     static func run(ui: UIState, store: ServerStore, tunnels: TunnelManager) {
         guard let dir else { return }
@@ -142,8 +144,6 @@ enum SelfShot {
             {
                 tunnels.tunnel(for: s).panel?.tab = .clients
             }
-            // Хук панели срабатывает только при перерисовке экрана клиентов: пересоздаём его,
-            // иначе шаг зависит от предыдущего (с XPANEL_SELFSHOT_ONLY панель не открывалась)
             let name = steps[i].0
             let hookName =
                 comboOpen || name.hasPrefix("generator") ? "generator" : ["newclient", "share"].first { name.hasPrefix($0) }
@@ -167,7 +167,6 @@ enum SelfShot {
                     try? rep.representation(using: .png, properties: [:])?
                         .write(to: URL(fileURLWithPath: dir + "/" + steps[i].0 + ".png"))
                 }
-                // Поповер — отдельное окно: снимаем его рядом, чтобы проверить и его вёрстку
                 for pw in NSApp.windows where pw.isVisible && String(describing: type(of: pw)).contains("Popover") {
                     if let v = pw.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                         v.cacheDisplay(in: v.bounds, to: rep)

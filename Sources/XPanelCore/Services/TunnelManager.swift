@@ -21,9 +21,9 @@ final class TunnelManager: ObservableObject {
 
     deinit { pathMonitor.cancel() }
 
+    /// Туннель пересоздаётся только при смене параметров подключения: название, иконка и цвет на него не влияют
     func tunnel(for server: Server) -> Tunnel {
         if let t = tunnels[server.id] {
-            // Название, иконка и цвет на туннель не влияют
             if t.server.connectionKey == server.connectionKey { return t }
             let wasActive = t.isActive
             t.stop()
@@ -69,6 +69,4 @@ final class TunnelManager: ObservableObject {
         PanelSession.windowVisible = visible
         tunnels.values.forEach { $0.panel?.restartPollingIfRunning() }
     }
-
-    var connectedCount: Int { tunnels.values.filter { $0.state == .connected }.count }
 }

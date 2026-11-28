@@ -33,10 +33,10 @@ enum Fmt {
         return L("fmt.uptime.minutes \(m)")
     }
 
+    /// Порядок дня и месяца у языков разный: шаблон из каталога, а не по региону системы
     static let date: DateFormatter = {
         let f = DateFormatter()
         f.locale = L10n.locale
-        // Порядок дня и месяца у языков разный: шаблон из каталога, а не по региону системы
         f.dateFormat = L("fmt.dateFormat")
         return f
     }()

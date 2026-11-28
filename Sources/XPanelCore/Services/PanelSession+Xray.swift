@@ -28,6 +28,7 @@ extension PanelSession {
     }
 
     /// restartXrayService запускает и остановленный Xray
+    /// Отказ из-за уже идущего действия не должен сбрасывать его статус
     private func changeXray(running: Bool, change: XrayChange, done: String) async {
         let previous = status?.xrayState
         var started = false
@@ -37,7 +38,6 @@ extension PanelSession {
             try await api.call("POST", serverPrefix + (running ? "restartXrayService" : "stopXrayService"))
             expectXray(running: running)
         }
-        // Отказ из-за уже идущего действия не должен сбрасывать его статус
         guard ok else {
             if started { xrayChange = nil }
             return

@@ -26,14 +26,15 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     var bearer: String?
     private var csrf: String?
     private let customConfig: URLSessionConfiguration?
+    /// Cookies только в памяти, без системных прокси для 127.0.0.1
     private lazy var session: URLSession = {
-        let c = customConfig ?? URLSessionConfiguration.ephemeral  // cookies только в памяти
+        let c = customConfig ?? URLSessionConfiguration.ephemeral
         c.httpCookieAcceptPolicy = .always
         c.httpShouldSetCookies = true
         c.timeoutIntervalForRequest = 20
         c.urlCache = nil
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
-        c.connectionProxyDictionary = [:]  // никаких системных прокси для 127.0.0.1
+        c.connectionProxyDictionary = [:]
         return URLSession(configuration: c, delegate: self, delegateQueue: nil)
     }()
 
@@ -42,8 +43,8 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         self.customConfig = configuration
     }
 
-    // Закрытие и создание задач — под одной блокировкой: задача в уже закрытой URLSession бросает
-    // исключение Objective-C и роняет приложение (опрос мог успеть начать запрос, пока сессию закрывали).
+    /// Закрытие и создание задач — под одной блокировкой: задача в уже закрытой URLSession бросает исключение
+    /// Objective-C и роняет приложение (опрос мог успеть начать запрос, пока сессию закрывали).
     private let lock = NSLock()
     private var closed = false
 
@@ -180,14 +181,14 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         do {
             try await call("POST", "login", json: body, retry: false)
         } catch Failure.badResponse, Failure.http(400), Failure.http(415) {
-            try await call("POST", "login", form: body, retry: false)  // 2.x принимает форму
+            try await call("POST", "login", form: body, retry: false)
         }
         await refreshCSRF()
     }
 
     func logout() async { _ = try? await call("POST", "logout", retry: false) }
 
-    // Самоподписанный сертификат панели допустим: трафик и так идёт внутри SSH
+    /// Самоподписанный сертификат панели допустим: трафик и так идёт внутри SSH
     func urlSession(
         _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
@@ -202,7 +203,7 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         }
     }
 
-    // Редирект означает «иди логинься»: не следуем
+    /// Редирект означает «иди логинься»: не следуем
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void

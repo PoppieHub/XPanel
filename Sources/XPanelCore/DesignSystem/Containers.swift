@@ -71,6 +71,7 @@ struct PageHeader<Actions: View>: View {
         }
     }
 
+    /// Шапка прижата влево: раскладка в столбик уже доступной ширины, и родительский VStack поставил бы её по центру
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 10) {
@@ -83,7 +84,6 @@ struct PageHeader<Actions: View>: View {
                 HStack(spacing: 10) { actions }
             }
         }
-        // Раскладка в столбик уже доступной ширины — без этого родительский VStack ставит шапку по центру
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.page)
         .padding(.top, 22)
@@ -194,10 +194,10 @@ struct Field<Content: View>: View {
         self.content = content()
     }
 
+    /// Подпись и поле — одна группа доступности: агент и VoiceOver находят «Хост», а не безымянное поле ввода
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(Typo.label).foregroundStyle(theme.current.ink).accessibilityHidden(true)
-            // Группа с подписью поля: агент и VoiceOver находят «Хост», а не безымянное поле ввода
             content.accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: label))
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill").font(Typo.caption).foregroundStyle(Tone.danger)

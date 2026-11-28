@@ -73,7 +73,6 @@ enum HostKeys {
         let h = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
         defer { try? h.close() }
         try h.seekToEnd()
-        // ssh-keyscan уже пишет имя в формате known_hosts ([host]:port для нестандартного порта)
         try h.write(contentsOf: Data((lines + "\n").utf8))
     }
 

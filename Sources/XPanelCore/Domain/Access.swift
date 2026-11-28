@@ -48,17 +48,6 @@ struct IssueRequest: Equatable {
         return ["enable": true, "totalGB": totalBytes, "expiryTime": expiry, "limitIp": limitIp]
     }
 
-    static func freeNames(_ count: Int, existing: Set<String>, prefix: String = "user") -> [String] {
-        var out: [String] = []
-        var n = 1
-        while out.count < count, n < 1_000_000 {
-            let name = "\(prefix)-\(n)"
-            if !existing.contains(name) { out.append(name) }
-            n += 1
-        }
-        return out
-    }
-
     /// expiryTime для 3x-ui: отрицательное — «дней с первого подключения»
     func expiryTime(now: Date = Date()) -> Int64 {
         guard limitDays, days > 0 else { return 0 }

@@ -10,6 +10,7 @@ extension PanelSession {
         return ""
     }
 
+    /// 2.x: клиент живёт внутри одного инбаунда, секреты протокола задаём сами
     func issue(_ r: IssueRequest) async -> [IssuedConnection] {
         let targets = inbounds.filter { r.inboundIds.contains($0.id) }
         guard !targets.isEmpty else { show(L("service.issue.noInbound"), error: true); return [] }
@@ -68,7 +69,6 @@ extension PanelSession {
                     }
                 }
             } else if !isV3 {
-                // 2.x: клиент живёт внутри одного инбаунда, секреты протокола задаём сами
                 let ib = targets[0]
                 for n in names {
                     var c = base(n)

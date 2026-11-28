@@ -54,6 +54,7 @@ final class Tunnel: ObservableObject {
         begin()
     }
 
+    /// Сбой ssh-keyscan считается временным: сразу после сна сети ещё нет
     private func begin() {
         if let err = server.validationError { fail(err, transient: false); return }
         stopProcess()
@@ -73,7 +74,6 @@ final class Tunnel: ObservableObject {
                 log(.warning, L("ssh.log.unknownHost"))
                 state = .needsTrust(rh, fingerprints: fps, lines: lines)
             case .failed(let msg):
-                // Сразу после сна сети ещё нет и ssh-keyscan не достучится — это повод повторить
                 log(.error, msg)
                 fail(msg, transient: true)
             }
@@ -139,11 +139,11 @@ final class Tunnel: ObservableObject {
         }
     }
 
+    /// Занятый локальный порт — временная ошибка: только что закрытый ssh мог ещё не отпустить его
     private func launch() {
         stderrLog = ""
         stopping = false
         if isLocalPortOpen(server.localPort) {
-            // Только что закрытый ssh мог ещё не отпустить порт
             fail(L("ssh.localPortBusy.message \(server.localPort)"), transient: true)
             return
         }

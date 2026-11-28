@@ -27,6 +27,7 @@ enum SSHError {
         return !permanent.contains { l.contains($0) }
     }
 
+    /// Сообщения самого туннеля (Tunnel) узнаём по их переводу
     static func explain(_ log: String) -> (title: String, hint: String) {
         let l = log.lowercased()
         if l.contains("remote host identification has changed") || l.contains("host key verification failed") {
@@ -41,7 +42,6 @@ enum SSHError {
         if l.contains("connection refused") {
             return (L("ssh.refused.title"), L("ssh.refused.hint"))
         }
-        // Сообщения самого туннеля (Tunnel) узнаём по их переводу
         if l.contains("timed out") || l.contains(L("ssh.timeout").lowercased()) {
             return (L("ssh.noResponse.title"), L("ssh.noResponse.hint"))
         }

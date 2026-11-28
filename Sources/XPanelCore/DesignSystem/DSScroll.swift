@@ -8,7 +8,7 @@ struct DSScroll<Content: View>: View {
     @ViewBuilder var content: Content
     @State private var contentHeight: CGFloat?
     @StateObject private var pos = DSScrollPosition()
-    // Не наблюдаем: смещение меняется каждый кадр прокрутки, перерисовываться должен только ползунок
+    /// Не наблюдаем: смещение меняется каждый кадр прокрутки, перерисовываться должен только ползунок
     @StateObject private var holder = DSScrollHolder()
 
     var body: some View {

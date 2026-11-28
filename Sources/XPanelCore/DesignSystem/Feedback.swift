@@ -153,11 +153,11 @@ final class ConfirmCenter: ObservableObject {
     }
     @Published var current: Request?
 
+    /// Новый вопрос вытесняет прежний: тот, кто ждал ответа на прежний, получает «нет»
     func ask(
         _ title: String, _ message: String, action: String, destructive: Bool = true,
         icon: String = "exclamationmark.triangle.fill", then: @escaping () -> Void, cancel: @escaping () -> Void = {}
     ) {
-        // Новый вопрос вытесняет прежний: тот, кто ждал ответа на прежний, получает «нет»
         current?.onCancel()
         current = Request(
             title: title, message: message, action: action, destructive: destructive, icon: icon, onConfirm: then, onCancel: cancel)

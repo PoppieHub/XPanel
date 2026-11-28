@@ -52,7 +52,6 @@ enum Secrets {
 
     private static func publicKey() throws -> P256.KeyAgreement.PublicKey {
         if let blob = try? Data(contentsOf: keyURL) {
-            // Открытая часть доступна без аутентификации
             let k = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: blob)
             return k.publicKey
         }
@@ -83,12 +82,12 @@ enum Secrets {
     }
 
     /// Расшифровать все записи. context — уже подтверждённый LAContext (тогда второго запроса не будет).
+    /// NSLock.lock() в async-функциях запрещён в Swift 6 — только withLock без await внутри
     @discardableResult
     static func unlock(context: LAContext? = nil, reason: String = L("service.unlock.reason")) async -> Bool {
-        // NSLock.lock() в async-функциях запрещён в Swift 6 — только withLock без await внутри
         let (task, owner): (Task<Bool, Never>?, Bool) = lock.withLock {
             if unlocked { return (nil, false) }
-            if let t = inFlight { return (t, false) }  // один запрос Touch ID на всех
+            if let t = inFlight { return (t, false) }
             let t = Task { await performUnlock(context: context, reason: reason) }
             inFlight = t
             return (t, true)

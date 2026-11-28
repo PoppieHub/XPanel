@@ -77,11 +77,11 @@ final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
         download.delegate = self
     }
 
+    /// Из предложенного имени берём только имя файла, без путей вида ../
     func download(
         _ download: WKDownload, decideDestinationUsing response: URLResponse,
         suggestedFilename: String, completionHandler: @escaping (URL?) -> Void
     ) {
-        // Только имя файла, без путей вида ../
         var name = (suggestedFilename as NSString).lastPathComponent
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
         if name.isEmpty || name.hasPrefix(".") { name = "download" + name }

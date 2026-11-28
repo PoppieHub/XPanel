@@ -9,13 +9,13 @@ final class ServerStore: ObservableObject {
     private var demo = false
     private let defaults: UserDefaults
 
+    /// При первом запуске переносит пароли из старой связки ключей — до первых подключений
     init(load: Bool = true, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         if load, let data = defaults.data(forKey: key),
             let list = try? JSONDecoder().decode([Server].self, from: data)
         {
             servers = list
-            // Один раз перенести пароли из старой связки ключей — до первых подключений
             if defaults === UserDefaults.standard {
                 Secrets.migrateLegacy(accounts: list.flatMap { [$0.sshSecretAccount, $0.panelPasswordAccount, $0.panelTokenAccount] })
             }

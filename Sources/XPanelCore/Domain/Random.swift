@@ -11,10 +11,6 @@ private func randomBytes(_ n: Int) -> [UInt8] {
     return (0..<n).map { _ in UInt8.random(in: .min ... .max, using: &g) }
 }
 
-func randomHex(_ bytes: Int) -> String {
-    randomBytes(bytes).map { String(format: "%02x", $0) }.joined()
-}
-
 func randomBase64(_ bytes: Int) -> String {
     Data(randomBytes(bytes)).base64EncodedString()
 }

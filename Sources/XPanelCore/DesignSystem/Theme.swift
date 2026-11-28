@@ -61,9 +61,10 @@ struct AppTheme: Identifiable, Equatable {
 
 @MainActor
 final class ThemeStore: ObservableObject {
+    /// Выбор сохраняется, кроме демо: оно не трогает настоящие настройки
     @Published var current: AppTheme {
         didSet {
-            if Snapshot.dir == nil { UserDefaults.standard.set(current.id, forKey: "theme") }
+            if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == nil { UserDefaults.standard.set(current.id, forKey: "theme") }
             apply()
             onChange?()
         }

@@ -301,10 +301,6 @@ func sessionTests() async {
         r.limitDays = false
         checkEqual((r.renewalFields(usedBytes: 5)["expiryTime"] as? Int64), 0)
     }
-    await test("свободные имена для новых строк") {
-        checkEqual(IssueRequest.freeNames(3, existing: ["user-2"]), ["user-1", "user-3", "user-4"])
-        checkEqual(IssueRequest.freeNames(0, existing: []), [])
-    }
     await test("срок: с первого подключения — отрицательный, с сегодня — дата") {
         var r = IssueRequest(); r.days = 30
         checkEqual(r.expiryTime(), -30 * 86_400_000)

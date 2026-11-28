@@ -50,16 +50,16 @@ struct RootView: View {
     @EnvironmentObject var ui: UIState
     @StateObject private var layout = Box(false)
 
+    /// Левая панель сворачивается без анимации: это происходит во время перетаскивания края окна, анимация даёт рывки.
+    /// Контент заходит под полосу заголовка окна: кнопки окна стоят над боковой панелью, справа полоса пустая.
     var body: some View {
         let compact = layout.value
-        // Без анимации: свёртка срабатывает во время перетаскивания края окна, анимация там даёт рывки
         HStack(spacing: 0) {
             Sidebar(compact: compact, updateAvailable: updates.updateAvailable)
                 .frame(width: compact ? 72 : 252)
             Rectangle().fill(theme.current.line).frame(width: 1).ignoresSafeArea()
             ZStack {
                 theme.current.canvas.ignoresSafeArea()
-                // Кнопки окна стоят над боковой панелью — справа полоса заголовка пустая, её занимает контент
                 detail.ignoresSafeArea(.container, edges: .top)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -76,7 +76,7 @@ struct RootView: View {
                 if var s = store.servers.first(where: { $0.id == id }) {
                     s.panelPath = path
                     store.upsert(s)
-                    _ = tunnels.tunnel(for: s)  // пересоздаст туннель с новым путём и подключится
+                    _ = tunnels.tunnel(for: s)
                 }
             }
             tunnels.onPanelUserSaved = { id, user in

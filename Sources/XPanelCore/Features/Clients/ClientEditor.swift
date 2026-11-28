@@ -60,6 +60,7 @@ struct ClientEditor: View {
 
     private var flowCapable: Bool { session.inbounds.contains { m.d.inboundIds.contains($0.id) && $0.supportsFlow } }
 
+    /// В 2.x клиент живёт внутри одного инбаунда: у существующего его не сменить
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SidePanelHeader(title: client?.email ?? L("clients.editor.newTitle"), onClose: onClose)
@@ -85,7 +86,6 @@ struct ClientEditor: View {
                     }
 
                     Field(session.isV3 ? L("clients.editor.inbounds") : L("clients.editor.inbound")) {
-                        // В 2.x клиент живёт внутри одного инбаунда: у существующего его не сменить
                         InboundTiles(
                             session: session, selection: $m.d.inboundIds, multiple: session.isV3,
                             locked: !session.isV3 && client != nil)

@@ -87,7 +87,6 @@ final class PanelSession {
 
     func signIn(user: String? = nil, password: String? = nil, otp: String? = nil, remember: Bool = true) async {
         phase = .signingIn
-        // Путь панели: если по «/» ничего нет, узнаём webBasePath у сервера
         if !triedDetect, server.normalizedPath == "/" {
             let code = await api.statusCode("")
             if code == 404 {
@@ -199,12 +198,12 @@ final class PanelSession {
 
     static func pollInterval(screenOpen: Bool, windowVisible: Bool) -> Int { screenOpen && windowVisible ? 2 : 30 }
 
+    /// Сильная ссылка только на время опроса, не во время сна
     func startPolling() {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             var tick = 0
             while !Task.isCancelled {
-                // Сильная ссылка только на время опроса, не во время сна
                 guard let pause = await self?.pollOnce(tick: tick) else { return }
                 tick += 1
                 try? await Task.sleep(nanoseconds: pause)
