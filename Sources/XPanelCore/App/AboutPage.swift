@@ -4,6 +4,7 @@ import SwiftUI
 struct AboutPage: View {
     @EnvironmentObject var theme: ThemeStore
     let updates: AppUpdates
+    private static let repository = URL(string: "https://github.com/PoppieHub/XPanel")!
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -11,20 +12,26 @@ struct AboutPage: View {
                 .frame(maxWidth: 820, alignment: .leading)
             DSScroll {
                 Card {
-                    HStack(spacing: 16) {
-                        Image(nsImage: NSApp.applicationIconImage)
-                            .resizable().frame(width: 58, height: 58)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: "XPanel").font(Typo.heading).foregroundStyle(theme.current.ink)
-                            if !updates.version.isEmpty {
-                                Text("app.about.version \(updates.version)")
-                                    .font(Typo.body).foregroundStyle(theme.current.muted)
+                    VStack(alignment: .leading, spacing: Space.gap) {
+                        HStack(spacing: 16) {
+                            Image(nsImage: NSApp.applicationIconImage)
+                                .resizable().frame(width: 58, height: 58)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: "XPanel").font(Typo.heading).foregroundStyle(theme.current.ink)
+                                if !updates.version.isEmpty {
+                                    Text("app.about.version \(updates.version)")
+                                        .font(Typo.body).foregroundStyle(theme.current.muted)
+                                }
+                            }
+                            Spacer(minLength: 8)
+                            if updates.configured {
+                                Button(updates.updateAvailable ? L("updates.available") : L("updates.check")) { updates.check() }
                             }
                         }
-                        Spacer(minLength: 8)
-                        if updates.configured {
-                            Button(updates.updateAvailable ? L("updates.available") : L("updates.check")) { updates.check() }
+                        RowDivider(inset: 0)
+                        InfoRow(label: L("app.about.source"), value: "github.com/PoppieHub/XPanel", mono: true) {
+                            InlineAction(title: L("app.about.openRepository")) { NSWorkspace.shared.open(Self.repository) }
                         }
                     }
                 }

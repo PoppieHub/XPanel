@@ -758,6 +758,22 @@
         }
       }
     },
+    "app.about.openRepository": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open on GitHub"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть на GitHub"
+          }
+        }
+      }
+    },
     "app.about.summary": {
       "localizations": {
         "en": {
@@ -770,6 +786,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Управление панелями 3x-ui через SSH."
+          }
+        }
+      }
+    },
+    "app.about.source": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source code"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код"
           }
         }
       }

@@ -127,12 +127,7 @@ struct XPanelApp: App {
 
     var body: some Scene {
         WindowGroup("XPanel") {
-            mainWindow.toolbar {
-                if updates.configured, ui.route == .about, !lock.locked {
-                    if #available(macOS 26, *) { ToolbarSpacer(.flexible, placement: .primaryAction) }
-                    updateToolbar
-                }
-            }
+            mainWindow
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unifiedCompact(showsTitle: false))
@@ -156,18 +151,6 @@ struct XPanelApp: App {
             CommandGroup(replacing: .help) {}
             CommandGroup(replacing: .toolbar) {}
             CommandGroup(replacing: .sidebar) {}
-        }
-    }
-
-    private var updateToolbar: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                updates.check()
-            } label: {
-                Label("updates.check", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-            }
-            .buttonStyle(.automatic)
-            .help("updates.check")
         }
     }
 
