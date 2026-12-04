@@ -62,6 +62,7 @@ struct PageHeader<Actions: View>: View {
     var subtitle: String? = nil
     @ViewBuilder var actions: Actions
 
+    /// За заголовок и пустое место шапки окно можно тащить, как за фон
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(Typo.title).foregroundStyle(theme.current.ink).lineLimit(1)
@@ -69,6 +70,7 @@ struct PageHeader<Actions: View>: View {
                 Text(subtitle).font(Typo.body).foregroundStyle(theme.current.muted).lineLimit(1)
             }
         }
+        .overlay { WindowDragArea() }
     }
 
     /// Шапка прижата влево: раскладка в столбик уже доступной ширины, и родительский VStack поставил бы её по центру
@@ -88,6 +90,7 @@ struct PageHeader<Actions: View>: View {
         .padding(.horizontal, Space.page)
         .padding(.top, 22)
         .padding(.bottom, 22)
+        .background { WindowDragArea() }
     }
 }
 
