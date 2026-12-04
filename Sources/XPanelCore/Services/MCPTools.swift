@@ -2,32 +2,33 @@ import CoreFoundation
 import Foundation
 
 struct MCPTool {
-    let name: String
+    let method: ControlMethod
+    var name: String { method.rawValue }
     let description: String
     var required: [String] = ["server"]
     var optional: [String] = []
     var readOnly = false
 
     static let all = [
-        Self(name: "list_servers", description: "List configured servers and their connection state.", required: [], readOnly: true),
+        Self(method: .listServers, description: "List configured servers and their connection state.", required: [], readOnly: true),
         Self(
-            name: "add_server", description: "Add a server to XPanel. Enter any credentials in XPanel.", required: ["name", "host"],
+            method: .addServer, description: "Add a server to XPanel. Enter any credentials in XPanel.", required: ["name", "host"],
             optional: ["user", "ssh_port", "key_path", "auth", "panel_port", "panel_path", "https"]),
-        Self(name: "connect_server", description: "Connect to a configured server. Follow any next step in the result."),
-        Self(name: "disconnect_server", description: "Disconnect a server."),
-        Self(name: "server_status", description: "Read resource usage and Xray status for a connected server.", readOnly: true),
-        Self(name: "list_inbounds", description: "List inbounds on a connected server.", readOnly: true),
-        Self(name: "list_clients", description: "List clients on a connected server.", readOnly: true),
-        Self(name: "list_tariffs", description: "List access tariffs for a connected server.", readOnly: true),
-        Self(name: "issue_access", description: "Issue access using a tariff ID or name.", required: ["server", "tariff", "people"]),
+        Self(method: .connectServer, description: "Connect to a configured server. Follow any next step in the result."),
+        Self(method: .disconnectServer, description: "Disconnect a server."),
+        Self(method: .serverStatus, description: "Read resource usage and Xray status for a connected server.", readOnly: true),
+        Self(method: .listInbounds, description: "List inbounds on a connected server.", readOnly: true),
+        Self(method: .listClients, description: "List clients on a connected server.", readOnly: true),
+        Self(method: .listTariffs, description: "List access tariffs for a connected server.", readOnly: true),
+        Self(method: .issueAccess, description: "Issue access using a tariff ID or name.", required: ["server", "tariff", "people"]),
         Self(
-            name: "renew_client", description: "Renew a client using a tariff name or individual renewal options.",
+            method: .renewClient, description: "Renew a client using a tariff name or individual renewal options.",
             required: ["server", "email"], optional: ["tariff", "days", "add_gb", "unlimited", "reset_traffic"]),
-        Self(name: "set_client_enabled", description: "Enable or disable a client.", required: ["server", "email", "enabled"]),
+        Self(method: .setClientEnabled, description: "Enable or disable a client.", required: ["server", "email", "enabled"]),
         Self(
-            name: "delete_client", description: "Delete a client after confirmation in the XPanel window.", required: ["server", "email"]),
-        Self(name: "restart_xray", description: "Restart Xray on a connected server."),
-        Self(name: "stop_xray", description: "Stop Xray after confirmation in the XPanel window."),
+            method: .deleteClient, description: "Delete a client after confirmation in the XPanel window.", required: ["server", "email"]),
+        Self(method: .restartXray, description: "Restart Xray on a connected server."),
+        Self(method: .stopXray, description: "Stop Xray after confirmation in the XPanel window."),
     ]
 
     var definition: [String: Any] {
@@ -44,7 +45,7 @@ struct MCPTool {
             guard required.contains(key) || optional.contains(key) else { return "Unknown argument: \(key)" }
             guard Self.accepts(value, for: key) else { return "Invalid value for argument: \(key)" }
         }
-        if name == "renew_client", arguments["tariff"] != nil, arguments.keys.count > required.count + 1 {
+        if method == .renewClient, arguments["tariff"] != nil, arguments.keys.count > required.count + 1 {
             return "Use either a tariff or individual renewal options."
         }
         return nil
