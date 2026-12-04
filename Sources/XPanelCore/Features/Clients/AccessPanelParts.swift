@@ -70,7 +70,6 @@ struct AccessRecipients: View {
 }
 
 struct AccessResults: View {
-    @Environment(ThemeStore.self) private var theme
     let session: PanelSession
     let m: AccessPanelModel
     let results: [IssuedConnection]
