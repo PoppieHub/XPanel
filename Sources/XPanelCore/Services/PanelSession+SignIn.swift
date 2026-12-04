@@ -10,7 +10,7 @@ extension PanelSession {
             guard try await authenticate(user: user, password: password, otp: otp, remember: remember) else { return }
             guard try await isPanelV3() else {
                 log(.error, L("errors.panelTooOld"))
-                phase = .failed(L("errors.panelTooOld"))
+                phase = .outdated
                 return
             }
             log(.success, L("service.signIn.done"))

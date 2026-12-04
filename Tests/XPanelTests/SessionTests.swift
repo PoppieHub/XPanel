@@ -426,7 +426,18 @@ func sessionTests() async {
     await test("3x-ui 2.x: вход не продолжается, понятная ошибка — обновить панель до 3.x") {
         let (ses, _, _) = await ready(v3: false)
         defer { ses.shutdown() }
-        checkEqual(ses.phase, .failed(L("errors.panelTooOld")))
+        checkEqual(ses.phase, .outdated)
         check(ses.inbounds.isEmpty && ses.clients.isEmpty, "данные старой панели не читаются")
+        checkEqual(ControlAPI.phaseName(.outdated), "failed", "протокол управления для ИИ не меняется")
+    }
+    await test("точка статуса в левой панели: туннель и панель вместе") {
+        checkEqual(ServerGroup.level(tunnel: .idle, panel: nil), .idle)
+        checkEqual(ServerGroup.level(tunnel: .connecting, panel: nil), .progress)
+        checkEqual(ServerGroup.level(tunnel: .connected, panel: .ready), .ok)
+        checkEqual(ServerGroup.level(tunnel: .connected, panel: .signingIn), .progress)
+        checkEqual(ServerGroup.level(tunnel: .connected, panel: .needsCredentials(nil)), .progress, "нужен вход — не зелёный")
+        checkEqual(ServerGroup.level(tunnel: .connected, panel: .failed("x")), .problem, "панель не открылась — не зелёный")
+        checkEqual(ServerGroup.level(tunnel: .connected, panel: .outdated), .problem)
+        checkEqual(ServerGroup.level(tunnel: .failed("x"), panel: nil), .problem)
     }
 }

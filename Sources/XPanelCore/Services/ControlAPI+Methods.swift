@@ -70,7 +70,7 @@ extension ControlAPI {
             case .failed, .needsTrust, .idle: return serverInfo(s)
             case .connected:
                 switch t.panel?.phase {
-                case .ready, .needsCredentials, .needsOTP, .failed: return serverInfo(s)
+                case .ready, .needsCredentials, .needsOTP, .failed, .outdated: return serverInfo(s)
                 default: break
                 }
             default: break

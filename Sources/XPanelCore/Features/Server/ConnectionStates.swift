@@ -80,12 +80,14 @@ struct FailureView: View {
 }
 
 struct PanelFailure: View {
+    var title = L("panel.failure.title")
     let message: String
+    var icon = "exclamationmark.triangle.fill"
     var onRetry: () -> Void
     var onEdit: () -> Void
     var body: some View {
-        StateScreen(title: L("panel.failure.title"), message: message) {
-            StateIcon(systemName: "exclamationmark.triangle.fill", tone: Tone.danger)
+        StateScreen(title: title, message: message) {
+            StateIcon(systemName: icon, tone: Tone.danger)
         } actions: {
             Button("server.settings.title", action: onEdit).buttonStyle(.ds(.secondary, .large))
             Button("common.retry", action: onRetry).buttonStyle(.ds(.primary, .large)).keyboardShortcut(.defaultAction)

@@ -23,6 +23,10 @@ struct PanelRoot: View {
                 }
             case .failed(let msg):
                 PanelFailure(message: msg, onRetry: { Task { await session.signIn() } }, onEdit: onEdit)
+            case .outdated:
+                PanelFailure(
+                    title: L("panel.outdated.title"), message: L("errors.panelTooOld"), icon: "arrow.up.circle.fill",
+                    onRetry: { Task { await session.signIn() } }, onEdit: onEdit)
             case .ready:
                 switch session.service {
                 case .running:

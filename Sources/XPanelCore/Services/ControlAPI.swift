@@ -110,6 +110,7 @@ final class ControlAPI {
         if let p = t.panel {
             d["panel"] = Self.phaseName(p.phase)
             if case .failed(let msg) = p.phase { d["panel_error"] = msg }
+            if p.phase == .outdated { d["panel_error"] = "The server runs 3x-ui 2.x. XPanel works with 3x-ui 3.x" }
         }
         if let next = nextStep(t) { d["next"] = next }
         return d
@@ -123,6 +124,7 @@ final class ControlAPI {
         switch t.panel?.phase {
         case .needsCredentials: return "Ask the user to sign in to the 3x-ui panel in the XPanel window"
         case .needsOTP: return "Ask the user to enter the two-factor code in the XPanel window"
+        case .outdated: return "Ask the user to update 3x-ui on the server to 3.x, then call connect_server again"
         default: return nil
         }
     }
@@ -145,7 +147,7 @@ final class ControlAPI {
         case .needsCredentials: return "needs_credentials"
         case .needsOTP: return "needs_otp"
         case .ready: return "ready"
-        case .failed: return "failed"
+        case .failed, .outdated: return "failed"
         }
     }
 

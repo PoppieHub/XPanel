@@ -5470,6 +5470,22 @@
         }
       }
     },
+    "panel.outdated.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3x-ui 3.x Required"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужна 3x-ui 3.x"
+          }
+        }
+      }
+    },
     "panel.restarting.detail": {
       "localizations": {
         "en": {
@@ -8694,6 +8710,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Панель не открылась"
+          }
+        }
+      }
+    },
+    "sidebar.status.panelOutdated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs 3x-ui 3.x"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужна 3x-ui 3.x"
           }
         }
       }

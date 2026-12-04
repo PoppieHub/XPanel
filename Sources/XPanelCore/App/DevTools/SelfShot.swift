@@ -128,7 +128,7 @@ enum SelfShot {
                 if name.hasPrefix("starting") { p.busy.insert(.panel) } else { p.busy.remove(.panel) }
                 p.phase =
                     name.hasPrefix("login")
-                    ? .needsCredentials("Неверный логин или пароль") : name.hasPrefix("too-old") ? .failed(L("errors.panelTooOld")) : .ready
+                    ? .needsCredentials("Неверный логин или пароль") : name.hasPrefix("too-old") ? .outdated : .ready
             }
             if steps[i].0.hasPrefix("generator") { pending = "generator" }
             if steps[i].0.hasPrefix("panel") || steps[i].0.hasPrefix("start"), let s = store.servers.first {

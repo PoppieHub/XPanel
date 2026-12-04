@@ -133,6 +133,7 @@ struct ServerGroup: View {
             case .ready: return L("sidebar.status.connected")
             case .needsCredentials, .needsOTP: return L("sidebar.status.needsSignIn")
             case .failed: return L("sidebar.status.panelFailed")
+            case .outdated: return L("sidebar.status.panelOutdated")
             default: return L("sidebar.status.signingIn")
             }
         case .reconnecting: return L("sidebar.status.reconnecting")
@@ -143,12 +144,29 @@ struct ServerGroup: View {
         }
     }
 
+    enum StatusLevel { case idle, progress, ok, problem }
+
+    /// Зелёный — только когда открыта и панель: туннель есть, а вход не выполнен — ещё не «подключено»
+    static func level(tunnel: Tunnel.State, panel: PanelSession.Phase?) -> StatusLevel {
+        switch tunnel {
+        case .idle: return .idle
+        case .connecting, .verifying, .needsTrust, .reconnecting: return .progress
+        case .failed: return .problem
+        case .connected:
+            switch panel {
+            case .ready: return .ok
+            case .failed, .outdated: return .problem
+            case .signingIn, .needsCredentials, .needsOTP, nil: return .progress
+            }
+        }
+    }
+
     private var statusColor: Color {
-        switch tunnel.state {
+        switch Self.level(tunnel: tunnel.state, panel: tunnel.panel?.phase) {
         case .idle: return theme.current.muted.opacity(0.5)
-        case .connecting, .verifying, .needsTrust, .reconnecting: return Tone.warning
-        case .connected: return Tone.success
-        case .failed: return Tone.danger
+        case .progress: return Tone.warning
+        case .ok: return Tone.success
+        case .problem: return Tone.danger
         }
     }
 }

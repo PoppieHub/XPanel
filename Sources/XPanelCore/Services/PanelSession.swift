@@ -10,6 +10,8 @@ final class PanelSession {
         case needsOTP(String?)
         case ready
         case failed(String)
+        /// На сервере 3x-ui 2.x: вход остановлен, нужно обновить панель
+        case outdated
     }
     enum Tab: String, CaseIterable, Identifiable {
         case overview, inbounds, clients, logs, web
