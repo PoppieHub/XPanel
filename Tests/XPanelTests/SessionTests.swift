@@ -135,7 +135,7 @@ func sessionTests() async {
         checkEqual(c["limitIp"] as? Int, 3)
         checkEqual(c["comment"] as? String, "ноутбук")
         checkEqual((c["subId"] as? String)?.count, 16)
-        check(c["password"] == nil && c["method"] == nil, "секреты протоколов генерирует сервер")
+        check(c["password"] == nil && c["method"] == nil && c["id"] == nil && c["auth"] == nil, "секреты протоколов генерирует сервер")
         checkEqual(ses.toast?.text, "Клиент добавлен: neo")
         check(EventLog.shared.entries(s.id).contains { $0.text == "Клиент добавлен: neo" && $0.level == .success })
     }

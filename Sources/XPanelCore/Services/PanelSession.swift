@@ -206,16 +206,16 @@ final class PanelSession {
             while !Task.isCancelled {
                 guard let pause = await self?.pollOnce(tick: tick) else { return }
                 tick += 1
-                try? await Task.sleep(nanoseconds: pause)
+                try? await Task.sleep(for: pause)
             }
         }
     }
 
-    private func pollOnce(tick: Int) async -> UInt64 {
+    private func pollOnce(tick: Int) async -> Duration {
         let seconds = Self.pollInterval(screenOpen: isForeground, windowVisible: Self.windowVisible)
         await refreshStatus()
         if seconds == 2 ? tick % 5 == 4 : tick % 2 == 1 { await refreshData(silent: true) }
-        return UInt64(seconds) * 1_000_000_000
+        return .seconds(seconds)
     }
 
     func restartPollingIfRunning() {
@@ -319,15 +319,15 @@ final class PanelSession {
         let t = Toast(text: text, isError: error)
         toast = t
         Task {
-            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            try? await Task.sleep(for: .milliseconds(2600))
             if toast == t { toast = nil }
         }
     }
 
     func show(_ error: Error) { show(error.localizedDescription, error: true) }
 
-    @discardableResult
     /// key — действие, которое нельзя запустить повторно, пока оно идёт (кнопка блокируется по isBusy)
+    @discardableResult
     func perform(_ done: String, key: String? = nil, reload: Bool = true, _ op: () async throws -> Void) async -> Bool {
         if let key {
             guard !busy.contains(key) else { return false }

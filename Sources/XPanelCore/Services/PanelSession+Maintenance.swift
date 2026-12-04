@@ -44,7 +44,7 @@ struct PanelUpdateInfo: Equatable {
 }
 
 extension PanelSession {
-    static var serviceWaitInterval: UInt64 = 2_000_000_000
+    static var serviceWaitInterval: Duration = .seconds(2)
     static var serviceWaitAttempts = 45
     /// Обновление ставит пакеты и качает релиз — до 6 минут
     static var updateWaitAttempts = 180
@@ -84,7 +84,7 @@ extension PanelSession {
         stopPolling()
         service = .updating
         for _ in 0..<Self.updateWaitAttempts {
-            try? await Task.sleep(nanoseconds: Self.serviceWaitInterval)
+            try? await Task.sleep(for: Self.serviceWaitInterval)
             guard let j = try? await api.call("GET", "panel/api/server/getUpdateStatus"), j["runId"].str == runId else { continue }
             switch j["state"].str {
             case "success":
@@ -115,7 +115,7 @@ extension PanelSession {
         }
         stopPolling()
         service = .restarting
-        try? await Task.sleep(nanoseconds: Self.serviceWaitInterval * 2)
+        try? await Task.sleep(for: Self.serviceWaitInterval * 2)
         if await waitForPanel() {
             await resume()
             done(L("service.panel.restarted"))
@@ -192,7 +192,7 @@ extension PanelSession {
     private func waitForPanel() async -> Bool {
         for _ in 0..<Self.serviceWaitAttempts {
             if (try? await api.call(serverMethod, serverPrefix + "status")) != nil { return true }
-            try? await Task.sleep(nanoseconds: Self.serviceWaitInterval)
+            try? await Task.sleep(for: Self.serviceWaitInterval)
         }
         return false
     }

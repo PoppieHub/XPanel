@@ -107,16 +107,15 @@ final class DSScrollState {
     var dragging = false
     @ObservationIgnored var hoverArea = false
     @ObservationIgnored var dragStart: CGFloat = 0
-    @ObservationIgnored private var hideWork: DispatchWorkItem?
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
 
     func flash() {
         if !visible { visible = true }
-        hideWork?.cancel()
-        let w = DispatchWorkItem { [weak self] in
-            guard let self, !self.dragging, !self.hoverThumb else { return }
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1300))
+            guard !Task.isCancelled, let self, !self.dragging, !self.hoverThumb else { return }
             self.visible = false
         }
-        hideWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3, execute: w)
     }
 }

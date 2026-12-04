@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 func stateSyncTests() async {
     suite("Состояние после действий")
-    PanelSession.xrayConfirmInterval = 5_000_000
+    PanelSession.xrayConfirmInterval = .milliseconds(5)
 
     await test("Xray остановлен: кнопка и статус меняются сразу, старый кэш панели их не откатывает") {
         let (ses, fake, s) = await readySession()
@@ -27,8 +27,8 @@ func stateSyncTests() async {
     await test("пока ждём подтверждения, действие занято и повтор не уходит") {
         let (ses, _, _) = await readySession()
         defer { ses.shutdown() }
-        PanelSession.xrayConfirmInterval = 30_000_000
-        defer { PanelSession.xrayConfirmInterval = 5_000_000 }
+        PanelSession.xrayConfirmInterval = .milliseconds(30)
+        defer { PanelSession.xrayConfirmInterval = .milliseconds(5) }
         let t = Task { await ses.stopXray() }
         try await Task.sleep(nanoseconds: 15_000_000)
         check(ses.isBusy("xray"), "занято во время подтверждения")
@@ -40,8 +40,8 @@ func stateSyncTests() async {
     await test("перезапуск Xray: статус «перезапускается», а не «запускается»") {
         let (ses, _, _) = await readySession()
         defer { ses.shutdown() }
-        PanelSession.xrayConfirmInterval = 30_000_000
-        defer { PanelSession.xrayConfirmInterval = 5_000_000 }
+        PanelSession.xrayConfirmInterval = .milliseconds(30)
+        defer { PanelSession.xrayConfirmInterval = .milliseconds(5) }
         checkEqual(ses.xrayStateText, "работает")
         let t = Task { await ses.restartXray() }
         try await Task.sleep(nanoseconds: 15_000_000)

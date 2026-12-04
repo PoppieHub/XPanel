@@ -25,10 +25,7 @@ final class AppLock {
             }
             let ctx = LAContext()
             ctx.localizedFallbackTitle = L("lock.enterPassword")
-            let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-                ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("lock.reason")) { ok, _ in c.resume(returning: ok) }
-            }
-            if ok { locked = false }
+            if (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("lock.reason"))) == true { locked = false }
         }
     }
 }

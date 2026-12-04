@@ -2,53 +2,54 @@ import Foundation
 
 extension PanelSession {
 
-    func newClientObject(
-        email: String, flow: String, proto: String, inbound: Inbound?,
-        totalBytes: Int64, expiry: Int64, limitIp: Int, comment: String,
-        enable: Bool
+    /// Поля нового клиента без секретов протокола: в 3.x их генерирует панель, в 2.x добавляются `v2Secrets`
+    func newClientFields(
+        email: String, flow: String, totalBytes: Int64, expiry: Int64, limitIp: Int, comment: String,
+        enable: Bool = true, subId: String = randomToken(16)
     ) -> [String: Any] {
         var c: [String: Any] = [
             "email": email, "enable": enable, "totalGB": totalBytes, "expiryTime": expiry,
-            "limitIp": limitIp, "comment": comment, "subId": randomToken(16), "reset": 0,
+            "limitIp": limitIp, "comment": comment, "subId": subId, "reset": 0, "tgId": isV3 ? 0 : "",
         ]
-        c["tgId"] = isV3 ? 0 : ""
         if isV3 { c["limitHwid"] = 0 }
         if !flow.isEmpty { c["flow"] = flow }
-        switch proto {
-        case "trojan":
-            c["password"] = randomToken(12, alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
-        case "shadowsocks":
-            let m = inbound?.settings["method"].str ?? ""
-            c["password"] = m.contains("128") ? randomBase64(16) : randomBase64(32)
-            if !m.isEmpty { c["method"] = m.hasPrefix("2022") ? "" : m }
-        default:
-            c["id"] = UUID().uuidString.lowercased()
-            if proto == "vmess" { c["security"] = "auto" }
-        }
         return c
     }
 
-    /// В 3.x секреты для каждого протокола сервер генерирует сам
+    /// 2.x: клиент живёт внутри инбаунда, секреты протокола задаём сами
+    static func v2Secrets(for ib: Inbound) -> [String: Any] {
+        switch ib.proto {
+        case "trojan":
+            return ["password": randomToken(16, alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")]
+        case "shadowsocks":
+            let m = ib.settings["method"].str
+            var s: [String: Any] = ["password": m.contains("128") ? randomBase64(16) : randomBase64(32)]
+            if !m.isEmpty { s["method"] = m.hasPrefix("2022") ? "" : m }
+            return s
+        case "vmess":
+            return ["id": UUID().uuidString.lowercased(), "security": "auto"]
+        default:
+            return ["id": UUID().uuidString.lowercased()]
+        }
+    }
+
     func addClient(_ d: ClientDraft) async -> Bool {
         let targets = inbounds.filter { d.inboundIds.contains($0.id) }
         guard !targets.isEmpty else { show(L("service.client.noInbound"), error: true); return false }
         return await perform(L("service.client.added \(d.email)")) {
             if isV3 {
-                let anyFlowCapable = targets.contains { $0.supportsFlow }
-                var c = newClientObject(
-                    email: d.email, flow: anyFlowCapable ? d.flow : "", proto: targets[0].proto,
-                    inbound: targets[0], totalBytes: d.totalBytes, expiry: d.expiryMs,
-                    limitIp: d.limitIp, comment: d.comment, enable: d.enable)
-                c.removeValue(forKey: "password"); c.removeValue(forKey: "method")
+                let c = newClientFields(
+                    email: d.email, flow: targets.contains { $0.supportsFlow } ? d.flow : "", totalBytes: d.totalBytes,
+                    expiry: d.expiryMs, limitIp: d.limitIp, comment: d.comment, enable: d.enable)
                 try await api.call(
                     "POST", "panel/api/clients/add",
                     json: ["client": c, "inboundIds": targets.map(\.id)])
             } else {
                 let ib = targets[0]
-                let c = newClientObject(
-                    email: d.email, flow: ib.supportsFlow ? d.flow : "", proto: ib.proto,
-                    inbound: ib, totalBytes: d.totalBytes, expiry: d.expiryMs,
-                    limitIp: d.limitIp, comment: d.comment, enable: d.enable)
+                let c = newClientFields(
+                    email: d.email, flow: ib.supportsFlow ? d.flow : "", totalBytes: d.totalBytes,
+                    expiry: d.expiryMs, limitIp: d.limitIp, comment: d.comment, enable: d.enable
+                ).merging(Self.v2Secrets(for: ib)) { $1 }
                 try await api.call(
                     "POST", "panel/api/inbounds/addClient",
                     json: ["id": ib.id, "settings": jsonString(["clients": [c]])])

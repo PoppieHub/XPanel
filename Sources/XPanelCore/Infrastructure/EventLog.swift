@@ -27,10 +27,11 @@ final class EventLog {
     private func file(_ id: UUID) -> URL { dir.appendingPathComponent(id.uuidString + ".jsonl") }
     @ObservationIgnored private var disabled: Bool { ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil }
 
+    /// Кэш пополняется после текущего обновления экрана: менять наблюдаемое состояние из body нельзя
     func entries(_ id: UUID) -> [LogEvent] {
         if let e = events[id] { return e }
         let list = load(id)
-        DispatchQueue.main.async { if self.events[id] == nil { self.events[id] = list } }
+        Task { if self.events[id] == nil { self.events[id] = list } }
         return list
     }
 

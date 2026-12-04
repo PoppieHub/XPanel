@@ -18,7 +18,7 @@ private func session(v3: Bool) async -> (PanelSession, FakePanel) {
 @MainActor
 func maintenanceTests() async {
     suite("Управление 3x-ui")
-    PanelSession.serviceWaitInterval = 2_000_000
+    PanelSession.serviceWaitInterval = .milliseconds(2)
     PanelSession.serviceWaitAttempts = 10
     PanelSession.updateWaitAttempts = 10
 

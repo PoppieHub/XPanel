@@ -75,7 +75,7 @@ extension ControlAPI {
                 }
             default: break
             }
-            try await Task.sleep(nanoseconds: 200_000_000)
+            try await Task.sleep(for: .milliseconds(200))
         }
         return serverInfo(s)
     }

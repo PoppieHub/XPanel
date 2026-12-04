@@ -3,7 +3,7 @@ import Foundation
 extension PanelSession {
 
     static var xrayConfirmAttempts = 10
-    static var xrayConfirmInterval: UInt64 = 1_000_000_000
+    static var xrayConfirmInterval: Duration = .seconds(1)
 
     enum XrayChange { case starting, stopping, restarting }
 
@@ -48,7 +48,7 @@ extension PanelSession {
             xrayChange = nil
         }
         for _ in 0..<Self.xrayConfirmAttempts {
-            try? await Task.sleep(nanoseconds: Self.xrayConfirmInterval)
+            try? await Task.sleep(for: Self.xrayConfirmInterval)
             await refreshStatus()
             if xrayExpectation == nil { return }
         }

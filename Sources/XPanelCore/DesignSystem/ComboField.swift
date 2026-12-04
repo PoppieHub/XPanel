@@ -123,7 +123,8 @@ struct ComboField<T: Hashable>: View {
                 m.open = true
                 m.highlighted = rows.firstIndex { $0.value == value } ?? 0
             } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(150))
                     if !focused, m.open { commitTyped(); m.open = false }
                 }
             }

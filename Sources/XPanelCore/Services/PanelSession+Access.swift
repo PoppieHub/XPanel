@@ -10,7 +10,6 @@ extension PanelSession {
         return ""
     }
 
-    /// 2.x: клиент живёт внутри одного инбаунда, секреты протокола задаём сами
     func issue(_ r: IssueRequest) async -> [IssuedConnection] {
         let targets = inbounds.filter { r.inboundIds.contains($0.id) }
         guard !targets.isEmpty else { show(L("service.issue.noInbound"), error: true); return [] }
@@ -29,14 +28,9 @@ extension PanelSession {
         func base(_ email: String) -> [String: Any] {
             let sub = randomToken(16)
             subIds[email] = sub
-            var c: [String: Any] = [
-                "email": email, "enable": true, "totalGB": r.totalBytes, "expiryTime": r.expiryTime(),
-                "limitIp": r.limitIp, "comment": r.comment, "subId": sub, "reset": 0,
-                "tgId": isV3 ? 0 : "",
-            ]
-            if isV3 { c["limitHwid"] = 0 }
-            if !flow.isEmpty { c["flow"] = flow }
-            return c
+            return newClientFields(
+                email: email, flow: flow, totalBytes: r.totalBytes, expiry: r.expiryTime(), limitIp: r.limitIp,
+                comment: r.comment, subId: sub)
         }
 
         for n in allNames where renewing.contains(n) {
@@ -71,14 +65,7 @@ extension PanelSession {
             } else if !isV3 {
                 let ib = targets[0]
                 for n in names {
-                    var c = base(n)
-                    switch ib.proto {
-                    case "trojan": c["password"] = randomToken(16)
-                    case "shadowsocks":
-                        let m = ib.settings["method"].str
-                        c["password"] = m.contains("128") ? randomBase64(16) : randomBase64(32)
-                    default: c["id"] = UUID().uuidString.lowercased()
-                    }
+                    let c = base(n).merging(Self.v2Secrets(for: ib)) { $1 }
                     do {
                         try await api.call(
                             "POST", "panel/api/inbounds/addClient",

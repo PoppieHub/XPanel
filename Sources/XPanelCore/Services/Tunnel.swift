@@ -100,7 +100,7 @@ final class Tunnel {
         state = .reconnecting
         retryTask?.cancel()
         retryTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(Reconnect.delay(attempt: attempt) * 1_000_000_000))
+            try? await Task.sleep(for: .seconds(Reconnect.delay(attempt: attempt)))
             guard !Task.isCancelled, let self, self.wanted, case .reconnecting = self.state else { return }
             self.begin()
         }
@@ -265,7 +265,7 @@ final class Tunnel {
         Task { @MainActor in
             for _ in 0..<200 {
                 guard self.process === p, p.isRunning, self.state == .connecting else { return }
-                let open = await Task.detached { isLocalPortOpen(port) }.value
+                let open = await isLocalPortOpenAsync(port)
                 if open {
                     self.log(.success, L("ssh.log.tunnelOpened"))
                     self.everConnected = true
@@ -275,7 +275,7 @@ final class Tunnel {
                     self.openPanel()
                     return
                 }
-                try? await Task.sleep(nanoseconds: 200_000_000)
+                try? await Task.sleep(for: .milliseconds(200))
             }
             if self.state == .connecting, self.process === p {
                 let out = self.cleanLog()
@@ -313,13 +313,13 @@ final class Tunnel {
         panel = nil
         if stopping { state = .idle; return }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 150_000_000)
+            try? await Task.sleep(for: .milliseconds(150))
             let out = self.cleanLog()
             let e = SSHError.explain(out)
-            let firstLine = out.split(separator: "\n").last.map(String.init) ?? ""
+            let lastLine = out.split(separator: "\n").last.map(String.init) ?? ""
             let exit = Int(code)
             let lost = L("ssh.connectionLost \(exit)")
-            self.log(.error, out.isEmpty ? lost : "\(e.title): \(firstLine)")
+            self.log(.error, out.isEmpty ? lost : "\(e.title): \(lastLine)")
             guard self.process == nil, !self.stopping else { return }
             self.fail(out.isEmpty ? lost : out, transient: SSHError.isTransient(out))
         }

@@ -167,7 +167,10 @@ struct CopyField: View {
     private func copy() {
         Dialog.copy(text)
         copied = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(1400))
+            copied = false
+        }
     }
 }
 
