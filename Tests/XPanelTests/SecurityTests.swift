@@ -177,6 +177,21 @@ func securityTests() async {
             "в тестах на диск ничего не пишется")
     }
 
+    await test("встроенная веб-панель: WebKit видит все методы делегата (необязательные методы с неверной сигнатурой молча пропускаются)") {
+        let d = WebDelegate(port: 28100)
+        for sel in [
+            "webView:decidePolicyForNavigationAction:decisionHandler:", "webView:decidePolicyForNavigationResponse:decisionHandler:",
+            "webView:didReceiveAuthenticationChallenge:completionHandler:", "webView:navigationAction:didBecomeDownload:",
+            "webView:navigationResponse:didBecomeDownload:", "download:decideDestinationUsingResponse:suggestedFilename:completionHandler:",
+            "downloadDidFinish:", "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:",
+            "webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:",
+            "webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:",
+            "webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:", "webView:didFinishNavigation:",
+        ] {
+            check(d.responds(to: NSSelectorFromString(sel)), sel)
+        }
+    }
+
     suite("Журнал событий")
     await test("пишет, читает после перезапуска, обрезает и экспортирует") {
         let d = tempDir("events")
