@@ -13,7 +13,7 @@ struct OverviewView: View {
         VStack(spacing: 0) {
             PageHeader(title: L("overview.title"), subtitle: subtitle) {
                 if let s = session.status, !s.xrayRunning {
-                    Pill(text: s.xrayState.isEmpty ? L("xray.pill.noData") : L("xray.pill.stopped"), color: Tone.danger)
+                    Pill(text: s.xrayState == .unknown ? L("xray.pill.noData") : L("xray.pill.stopped"), color: Tone.danger)
                 }
             }
             DSScroll {

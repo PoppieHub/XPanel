@@ -130,7 +130,7 @@ extension PanelSession {
         guard r.code == 0 else { fail(Self.remoteError(r)); return }
         stopPolling()
         service = .stopped
-        restoreXrayState("stop")
+        restoreXrayState(.stopped)
         show(L("service.panel.stopped"))
         log(.warning, L("service.panel.stoppedLog"))
     }

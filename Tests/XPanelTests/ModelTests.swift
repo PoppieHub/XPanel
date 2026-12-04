@@ -192,6 +192,12 @@ func modelTests() async {
         check(abs(c.progress - 300.0 / 10_737_418_240) < 1e-12)
         check(c.enable)
     }
+    await test("состояние Xray из статуса панели") {
+        checkEqual(XrayState(panel: "running"), .running)
+        checkEqual(XrayState(panel: "stop"), .stopped)
+        checkEqual(XrayState(panel: "error"), .stopped, "ошибка запуска — тоже не работает")
+        checkEqual(XrayState(panel: ""), .unknown, "статуса нет — нет данных, а не «остановлен»")
+    }
     await test("срок и лимиты клиента") {
         func c(_ exp: Int64, total: Int64 = 0, used: Int64 = 0) -> PanelClient {
             PanelClient(

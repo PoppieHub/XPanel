@@ -23,7 +23,7 @@ extension PanelSession {
         case .restarting: return L("xray.state.restarting")
         case nil:
             if status?.xrayRunning == true { return L("xray.state.running") }
-            return (status?.xrayState ?? "").isEmpty ? L("xray.state.noData") : L("xray.state.stopped")
+            return (status?.xrayState ?? .unknown) == .unknown ? L("xray.state.noData") : L("xray.state.stopped")
         }
     }
 

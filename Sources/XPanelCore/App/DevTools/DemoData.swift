@@ -41,7 +41,7 @@ extension PanelSession {
         s.swapCur = 0.2e9; s.swapTotal = 1e9
         s.netUp = 3.1e6; s.netDown = 2.4e6; s.sent = 812e9; s.recv = 790e9
         s.uptime = 1_210_000; s.loads = [0.42, 0.38, 0.31]; s.tcp = 214; s.udp = 31
-        s.xrayState = "running"; s.xrayVersion = "26.3.27"; s.panelVersion = "3.4.1"; s.ipv4 = "203.0.113.24"
+        s.xrayState = .running; s.xrayVersion = "26.3.27"; s.panelVersion = "3.4.1"; s.ipv4 = "203.0.113.24"
         let history = (0..<90).map { i in
             let t = Double(i)
             return NetSample(
@@ -83,7 +83,7 @@ extension PanelSession {
         previewAccessLogOff = true
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == "overflow" {
             s.cpu = 100; s.memCur = s.memTotal; s.diskCur = s.diskTotal * 0.999; s.sent = 9.8e15; s.recv = 1.2e16
-            s.xrayState = "error";
+            s.xrayState = .stopped;
             s.xrayError =
                 "Failed to start: main: failed to load config files: [/usr/local/x-ui/bin/config.json] > infra/conf: failed to build inbound config with tag inbound-443 > infra/conf: invalid REALITY privateKey"
             s.uptime = 400 * 86400; s.tcp = 123_456; s.udp = 98_765

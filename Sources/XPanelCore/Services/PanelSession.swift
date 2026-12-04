@@ -276,9 +276,9 @@ final class PanelSession {
             let j = try await api.call(.get, "panel/api/server/status")
             var s = ServerStatus(j)
             if let want = xrayExpectation {
-                if s.xrayRunning == want { xrayExpectation = nil } else { s.xrayState = want ? "running" : "stop" }
+                if s.xrayRunning == want { xrayExpectation = nil } else { s.xrayState = want ? .running : .stopped }
             }
-            if xrayExpectation == nil, let old = status, !old.xrayState.isEmpty, old.xrayRunning != s.xrayRunning {
+            if xrayExpectation == nil, let old = status, old.xrayState != .unknown, old.xrayRunning != s.xrayRunning {
                 let why = s.xrayError
                 log(
                     s.xrayRunning ? .success : .error,
@@ -361,7 +361,7 @@ final class PanelSession {
 
     func isBusy(_ key: BusyKey) -> Bool { busy.contains(key) }
 
-    func restoreXrayState(_ state: String?) {
+    func restoreXrayState(_ state: XrayState?) {
         if let state { status?.xrayState = state }
     }
 
@@ -376,7 +376,7 @@ final class PanelSession {
     /// Пока сервер не подтвердил новое состояние Xray, кэш статуса 3x-ui (обновляется раз в 2 с) его не перезаписывает
     func expectXray(running: Bool?) {
         xrayExpectation = running
-        if let running, status != nil { status?.xrayState = running ? "running" : "stop" }
+        if let running, status != nil { status?.xrayState = running ? .running : .stopped }
     }
 
 }

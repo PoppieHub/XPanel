@@ -1,5 +1,15 @@
 import Foundation
 
+/// Состояние Xray по статусу 3x-ui. unknown — статуса ещё нет или панель состояние не прислала;
+/// всё, кроме "running" (stop, error), — остановлен.
+enum XrayState: Equatable, Sendable {
+    case running, stopped, unknown
+
+    init(panel value: String) {
+        self = value == "running" ? .running : value.isEmpty ? .unknown : .stopped
+    }
+}
+
 struct ServerStatus: Equatable {
     var cpu = 0.0, cpuCores = 0
     var memCur = 0.0, memTotal = 0.0
@@ -10,7 +20,8 @@ struct ServerStatus: Equatable {
     var uptime = 0.0
     var loads: [Double] = []
     var tcp = 0, udp = 0
-    var xrayState = "", xrayError = "", xrayVersion = ""
+    var xrayState = XrayState.unknown
+    var xrayError = "", xrayVersion = ""
     var panelVersion = ""
     var ipv4 = "", ipv6 = ""
 
@@ -25,13 +36,13 @@ struct ServerStatus: Equatable {
         uptime = j["uptime"].double
         loads = j["loads"].array.map(\.double)
         tcp = j["tcpCount"].int; udp = j["udpCount"].int
-        xrayState = j["xray"]["state"].str; xrayError = j["xray"]["errorMsg"].str
+        xrayState = XrayState(panel: j["xray"]["state"].str); xrayError = j["xray"]["errorMsg"].str
         xrayVersion = j["xray"]["version"].str
         panelVersion = j["panelVersion"].str
         ipv4 = j["publicIP"]["ipv4"].str; ipv6 = j["publicIP"]["ipv6"].str
     }
 
-    var xrayRunning: Bool { xrayState == "running" }
+    var xrayRunning: Bool { xrayState == .running }
 }
 
 struct NetSample: Identifiable, Equatable {

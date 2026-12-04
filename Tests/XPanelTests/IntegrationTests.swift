@@ -27,7 +27,7 @@ func integrationTests() async {
         j = try await api.call(.get, "panel/api/server/status")
         let s = ServerStatus(j)
         check(s.memTotal > 0, "память: \(s.memTotal)")
-        check(!s.xrayState.isEmpty, "состояние Xray пустое")
+        check(s.xrayState != .unknown, "состояние Xray пустое")
         print("      Xray \(s.xrayVersion), \(s.xrayState); 3x-ui \(s.panelVersion.isEmpty ? "?" : s.panelVersion)")
     }
     await test("инбаунды разбираются") {
