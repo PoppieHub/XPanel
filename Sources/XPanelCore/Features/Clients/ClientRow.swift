@@ -38,7 +38,7 @@ struct ClientRowView: View {
             columns
                 .pressable(c.email, id: "client:\(c.email)", selected: selected, open: (L("clients.open"), open), action: select)
             Toggle("", isOn: Binding(get: { c.enable }, set: { v in Task { await session.setClient(c, enabled: v) } }))
-                .disabled(session.isBusy("client:\(c.email)"))
+                .disabled(session.isBusy(.client(c.email)))
                 .labelsHidden().controlSize(.small)
                 .accessibilityLabel(Text(verbatim: c.email))
                 .frame(width: ClientCols.toggle, alignment: .trailing)

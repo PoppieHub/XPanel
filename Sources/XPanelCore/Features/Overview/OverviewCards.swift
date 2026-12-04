@@ -67,7 +67,7 @@ struct XrayCard: View {
                 InfoRow(label: L("overview.version"), value: s.xrayVersion.isEmpty ? L("common.unknown") : s.xrayVersion) {
                     if ui.versions == nil {
                         InlineAction(title: L("common.change"), loading: ui.loadingVersions) { loadVersions() }
-                            .disabled(session.isBusy("xray"))
+                            .disabled(session.isBusy(.xray))
                     }
                 }
                 InfoRow(L("xray.stateLabel"), session.xrayStateText)
@@ -75,24 +75,24 @@ struct XrayCard: View {
                     Text(s.xrayError).font(Typo.caption).foregroundStyle(Tone.danger).textSelection(.enabled)
                 }
                 if let versions = ui.versions { versionPicker(versions) }
-                let running = session.isBusy("xray") ? ui.xrayWasRunning : s.xrayRunning
+                let running = session.isBusy(.xray) ? ui.xrayWasRunning : s.xrayRunning
                 WrapStack(spacing: 8) {
                     if running {
                         Button("common.restart") { ui.press("xray-restart", s) { await session.restartXray() } }
-                            .loading(ui.busy("xray-restart", "xray", in: session))
+                            .loading(ui.busy("xray-restart", .xray, in: session))
                         Button("common.stop") {
                             Dialog.confirm(L("xray.stop.confirmTitle"), L("xray.stop.confirmMessage"), action: L("common.stop")) {
                                 ui.press("xray-stop", s) { await session.stopXray() }
                             }
                         }
-                        .loading(ui.busy("xray-stop", "xray", in: session))
+                        .loading(ui.busy("xray-stop", .xray, in: session))
                     } else {
                         Button("common.start") { ui.press("xray-start", s) { await session.startXray() } }
                             .buttonStyle(.ds(.primary))
-                            .loading(ui.busy("xray-start", "xray", in: session))
+                            .loading(ui.busy("xray-start", .xray, in: session))
                     }
                 }
-                .disabled(session.isBusy("xray"))
+                .disabled(session.isBusy(.xray))
                 .padding(.top, 4)
             }
         }
@@ -115,7 +115,7 @@ struct XrayCard: View {
                 }
             }
             .disabled(ui.picked.isEmpty || isCurrent(ui.picked))
-            .loading(ui.busy("xray-install", "xray", in: session))
+            .loading(ui.busy("xray-install", .xray, in: session))
             IconButton(systemName: "xmark", help: L("xray.version.keep")) { ui.versions = nil }
         }
     }
@@ -158,7 +158,7 @@ struct PanelServiceCard: View {
                         value: u.available ? u.latest : L("overview.panel.upToDate")
                     ) {
                         if u.available {
-                            InlineAction(title: L("common.update"), loading: ui.busy("panel-update", "panel", in: session)) {
+                            InlineAction(title: L("common.update"), loading: ui.busy("panel-update", .panel, in: session)) {
                                 Dialog.confirm(
                                     L("overview.panel.update.confirmTitle \(u.latest)"),
                                     L("overview.panel.update.confirmMessage"), action: L("overview.panel.update.action")
@@ -169,7 +169,7 @@ struct PanelServiceCard: View {
                                     }
                                 }
                             }
-                            .disabled(session.isBusy("panel"))
+                            .disabled(session.isBusy(.panel))
                         }
                     }
                 }
@@ -182,7 +182,7 @@ struct PanelServiceCard: View {
                             ui.press("panel-restart", s) { await session.restartPanel() }
                         }
                     }
-                    .loading(ui.busy("panel-restart", "panel", in: session))
+                    .loading(ui.busy("panel-restart", .panel, in: session))
                     if session.remote != nil {
                         Button("common.stop") {
                             Dialog.confirm(
@@ -192,10 +192,10 @@ struct PanelServiceCard: View {
                                 ui.press("panel-stop", s) { await session.stopService() }
                             }
                         }
-                        .loading(ui.busy("panel-stop", "panel", in: session))
+                        .loading(ui.busy("panel-stop", .panel, in: session))
                     }
                 }
-                .disabled(session.isBusy("panel"))
+                .disabled(session.isBusy(.panel))
                 .padding(.top, 4)
             }
         }

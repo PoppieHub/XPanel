@@ -113,5 +113,5 @@ final class OverviewUI {
         Task { await op() }
     }
 
-    func busy(_ name: String, _ key: String, in session: PanelSession) -> Bool { pressed == name && session.isBusy(key) }
+    func busy(_ name: String, _ key: PanelSession.BusyKey, in session: PanelSession) -> Bool { pressed == name && session.isBusy(key) }
 }

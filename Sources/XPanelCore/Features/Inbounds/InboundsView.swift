@@ -93,7 +93,7 @@ struct InboundRow: View {
                         get: { inbound.enable },
                         set: { v in Task { await session.setInbound(inbound, enabled: v) } })
                 )
-                .disabled(session.isBusy("inbound:\(inbound.id)"))
+                .disabled(session.isBusy(.inbound(inbound.id)))
                 .labelsHidden()
                 .accessibilityLabel(Text(verbatim: inbound.title))
                 .help(inbound.enable ? L("inbounds.row.turnOff") : L("inbounds.row.turnOn"))

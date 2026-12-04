@@ -32,7 +32,7 @@ struct PanelRoot: View {
                 case .updating:
                     ConnectingView(title: L("panel.updating.title"), detail: L("panel.updating.detail"))
                 case .stopped:
-                    ServiceStoppedView(busy: session.isBusy("panel")) { Task { await session.startService() } }
+                    ServiceStoppedView(busy: session.isBusy(.panel)) { Task { await session.startService() } }
                 }
             }
         }

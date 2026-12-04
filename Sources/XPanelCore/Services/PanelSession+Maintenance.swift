@@ -57,7 +57,7 @@ extension PanelSession {
 
     func installXray(_ version: String) async {
         guard version.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil else { return }
-        let ok = await perform(L("service.xray.installed \(version)"), key: "xray", reload: false) {
+        let ok = await perform(L("service.xray.installed \(version)"), key: .xray, reload: false) {
             try await api.call("POST", serverPrefix + "installXray/\(version)")
         }
         if ok { await refreshStatus() }
@@ -71,8 +71,8 @@ extension PanelSession {
     }
 
     func updatePanel() async {
-        guard begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         let runId: String
         do {
             runId = try await api.call("POST", "panel/api/server/updatePanel")["runId"].str
@@ -105,8 +105,8 @@ extension PanelSession {
 
     /// Панель уходит на перезапуск через 3 с после ответа
     func restartPanel() async {
-        guard begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         do {
             try await api.call("POST", isV3 ? "panel/api/setting/restartPanel" : "panel/setting/restartPanel")
         } catch {
@@ -126,8 +126,8 @@ extension PanelSession {
     }
 
     func stopService() async {
-        guard let remote, begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard let remote, begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         let r = await remote(.stopPanel)
         guard r.code == 0 else { fail(Self.remoteError(r)); return }
         stopPolling()
@@ -138,8 +138,8 @@ extension PanelSession {
     }
 
     func startService() async {
-        guard let remote, begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard let remote, begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         let r = await remote(.startPanel)
         guard r.code == 0 else { fail(Self.remoteError(r)); return }
         service = .restarting
@@ -167,7 +167,7 @@ extension PanelSession {
         return L("errors.remote.failed \(tail)")
     }
 
-    private func begin(_ key: String) -> Bool {
+    private func begin(_ key: BusyKey) -> Bool {
         guard !busy.contains(key) else { return false }
         busy.insert(key)
         return true

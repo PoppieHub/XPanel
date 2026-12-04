@@ -125,10 +125,10 @@ func controlTests() async {
         let (api, ses, store, _) = await setup()
         defer { ses.shutdown() }
         let p: [String: Any] = ["server": store.servers[0].displayName, "email": "anna", "enabled": false]
-        ses.busy.insert("client:anna")
+        ses.busy.insert(.client("anna"))
         let busy = await rpc(api, "set_client_enabled", p)
         checkEqual(busy["error"]["code"].str, "busy")
-        ses.busy.remove("client:anna")
+        ses.busy.remove(.client("anna"))
         ses.show("Готово: выдано 1")
         let r = await rpc(api, "set_client_enabled", p)
         check(r["result"]["ok"].bool, "\(r)")

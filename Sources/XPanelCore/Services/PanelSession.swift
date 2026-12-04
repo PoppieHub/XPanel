@@ -50,7 +50,14 @@ final class PanelSession {
     @ObservationIgnored var previewUpdate: PanelUpdateInfo?
     /// Демо: журнал подключений как на свежей 3x-ui (access-лог выключен)
     @ObservationIgnored var previewAccessLogOff = false
-    var busy: Set<String> = []
+    /// Действие, которое сейчас идёт: пока оно в наборе, его кнопка заблокирована, повтор игнорируется
+    enum BusyKey: Hashable, Sendable {
+        case xray, panel
+        case client(String)
+        case inbound(Int)
+    }
+
+    var busy: Set<BusyKey> = []
     var clientsFilter: Int?
     @ObservationIgnored private(set) var xrayExpectation: Bool?
     /// Какое действие с Xray сейчас идёт: от него зависит статус («перезапускается…»), а не от ожидаемого состояния
@@ -328,7 +335,7 @@ final class PanelSession {
 
     /// key — действие, которое нельзя запустить повторно, пока оно идёт (кнопка блокируется по isBusy)
     @discardableResult
-    func perform(_ done: String, key: String? = nil, reload: Bool = true, _ op: () async throws -> Void) async -> Bool {
+    func perform(_ done: String, key: BusyKey? = nil, reload: Bool = true, _ op: () async throws -> Void) async -> Bool {
         if let key {
             guard !busy.contains(key) else { return false }
             busy.insert(key)
@@ -347,7 +354,7 @@ final class PanelSession {
         }
     }
 
-    func isBusy(_ key: String) -> Bool { busy.contains(key) }
+    func isBusy(_ key: BusyKey) -> Bool { busy.contains(key) }
 
     func restoreXrayState(_ state: String?) {
         if let state { status?.xrayState = state }

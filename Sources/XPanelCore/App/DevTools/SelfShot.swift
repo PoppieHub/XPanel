@@ -124,7 +124,7 @@ enum SelfShot {
             if let s = store.servers.first, let p = tunnels.tunnel(for: s).panel {
                 let name = steps[i].0
                 p.service = name.hasPrefix("stopped") || name.hasPrefix("starting") ? .stopped : .running
-                if name.hasPrefix("starting") { p.busy.insert("panel") } else { p.busy.remove("panel") }
+                if name.hasPrefix("starting") { p.busy.insert(.panel) } else { p.busy.remove(.panel) }
                 p.phase = name.hasPrefix("login") ? .needsCredentials("Неверный логин или пароль") : .ready
             }
             if steps[i].0.hasPrefix("generator") { pending = "generator" }

@@ -82,7 +82,7 @@ func maintenanceTests() async {
         checkEqual(versions, ["v26.3.27", "v25.10.31"])
         await ses.installXray("v25.10.31")
         checkEqual(fake.installedXray, "v25.10.31")
-        check(!ses.isBusy("xray"))
+        check(!ses.isBusy(.xray))
         await ses.installXray("v1; rm -rf /")
         checkEqual(fake.installedXray, "v25.10.31", "версия с посторонними символами не уходит в запрос")
     }
@@ -105,7 +105,7 @@ func maintenanceTests() async {
         checkEqual(ses.service, .running)
         checkEqual(ses.toast?.text, "3x-ui обновлена")
         check(MockURL.requests("panel/api/server/getUpdateStatus").count >= 2, "статус обновления перечитан, пока шло")
-        check(!ses.isBusy("panel"))
+        check(!ses.isBusy(.panel))
     }
     await test("обновление не удалось — понятная ошибка") {
         let (ses, fake) = await session(v3: true)

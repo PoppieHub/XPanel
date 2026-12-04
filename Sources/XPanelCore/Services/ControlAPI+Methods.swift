@@ -214,7 +214,7 @@ extension ControlAPI {
         let ses = try session(s)
         let c = try client(ses, p)
         let on = p["enabled"].bool
-        guard !ses.isBusy("client:\(c.email)") else {
+        guard !ses.isBusy(.client(c.email)) else {
             throw Failure("busy", "Another change to this client is in progress. Try again in a moment")
         }
         note(s, "set_client_enabled")

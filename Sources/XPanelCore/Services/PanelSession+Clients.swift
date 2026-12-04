@@ -141,13 +141,13 @@ extension PanelSession {
 
     @discardableResult
     func setClient(_ c: PanelClient, enabled: Bool) async -> Bool {
-        guard !isBusy("client:\(c.email)") else { return false }
+        guard !isBusy(.client(c.email)) else { return false }
         patchClient(c.email) { $0.enable = enabled }
-        busy.insert("client:\(c.email)")
+        busy.insert(.client(c.email))
         var d = ClientDraft(c)
         d.enable = enabled
         let ok = await updateClient(c, d)
-        busy.remove("client:\(c.email)")
+        busy.remove(.client(c.email))
         if !ok { patchClient(c.email) { $0.enable = c.enable } }
         return ok
     }

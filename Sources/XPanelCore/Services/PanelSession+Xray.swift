@@ -32,7 +32,7 @@ extension PanelSession {
     private func changeXray(running: Bool, change: XrayChange, done: String) async {
         let previous = status?.xrayState
         var started = false
-        let ok = await perform(done, key: "xray", reload: false) {
+        let ok = await perform(done, key: .xray, reload: false) {
             started = true
             xrayChange = change
             try await api.call("POST", serverPrefix + (running ? "restartXrayService" : "stopXrayService"))
@@ -42,9 +42,9 @@ extension PanelSession {
             if started { xrayChange = nil }
             return
         }
-        busy.insert("xray")
+        busy.insert(.xray)
         defer {
-            busy.remove("xray")
+            busy.remove(.xray)
             xrayChange = nil
         }
         for _ in 0..<Self.xrayConfirmAttempts {

@@ -2,10 +2,10 @@ import Foundation
 
 extension PanelSession {
     func setInbound(_ ib: Inbound, enabled: Bool) async {
-        guard !isBusy("inbound:\(ib.id)") else { return }
+        guard !isBusy(.inbound(ib.id)) else { return }
         patchInbound(ib.id) { $0.enable = enabled }
         let ok = await perform(
-            enabled ? L("service.inbound.enabled \(ib.title)") : L("service.inbound.disabled \(ib.title)"), key: "inbound:\(ib.id)"
+            enabled ? L("service.inbound.enabled \(ib.title)") : L("service.inbound.disabled \(ib.title)"), key: .inbound(ib.id)
         ) {
             do {
                 try await api.call("POST", "panel/api/inbounds/setEnable/\(ib.id)", json: ["enable": enabled])
