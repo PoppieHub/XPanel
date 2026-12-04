@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 @Observable
+@MainActor
 final class ClientEditorModel {
     var d: ClientDraft
     var busy = false

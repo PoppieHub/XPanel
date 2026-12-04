@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+@MainActor
 final class AccessPanelModel: ObservableObject {
     @Published var tariffs: [Tariff] = []
     @Published var selected: UUID?

@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 
+@MainActor
 enum ConnectionExport {
     static func text(_ items: [IssuedConnection], sub: (IssuedConnection) -> String? = { _ in nil }) -> String {
         items.filter { $0.error == nil }.map { c in

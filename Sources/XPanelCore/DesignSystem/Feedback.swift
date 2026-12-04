@@ -111,6 +111,7 @@ extension View {
     }
 }
 
+@MainActor
 enum Dialog {
     @MainActor
     static func confirm(

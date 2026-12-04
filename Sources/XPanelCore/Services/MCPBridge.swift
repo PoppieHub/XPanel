@@ -2,6 +2,29 @@ import Foundation
 
 final class MCPBridge {
     private enum Phase { case starting, initializing, ready }
+
+    /// JSON-RPC id — строка или число; держим Sendable-копию, чтобы отвечать из фоновой задачи
+    private enum RequestID: Sendable {
+        case string(String), integer(Int64), real(Double)
+
+        init?(_ raw: Any) {
+            if let s = raw as? String {
+                self = .string(s)
+            } else if let n = raw as? NSNumber, !MCPTool.isBoolean(n) {
+                self = CFNumberIsFloatType(n) ? .real(n.doubleValue) : .integer(n.int64Value)
+            } else {
+                return nil
+            }
+        }
+
+        var json: Any {
+            switch self {
+            case .string(let s): s
+            case .integer(let n): n
+            case .real(let n): n
+            }
+        }
+    }
     private static let versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
     private static let instructions = """
         Use list_servers to identify the server. Prefer its ID when names are ambiguous.
@@ -10,7 +33,7 @@ final class MCPBridge {
         """
 
     private let path: String
-    private let output = DispatchQueue(label: "xpanel.mcp.stdout")
+    private static let output = DispatchQueue(label: "xpanel.mcp.stdout")
     private let inFlight = DispatchGroup()
     private var phase = Phase.starting
 
@@ -39,11 +62,11 @@ final class MCPBridge {
             fail(nil, -32600, "Invalid request")
             return
         }
-        guard let id = request["id"] else {
+        guard let rawID = request["id"] else {
             if method == "notifications/initialized", phase == .initializing { phase = .ready }
             return
         }
-        guard id is String || (id as? NSNumber).map({ !MCPTool.isBoolean($0) }) == true else {
+        guard let id = RequestID(rawID) else {
             fail(nil, -32600, "Invalid request ID")
             return
         }
@@ -78,7 +101,7 @@ final class MCPBridge {
         }
     }
 
-    private func call(_ id: Any, _ params: [String: Any]) {
+    private func call(_ id: RequestID, _ params: [String: Any]) {
         guard let name = params["name"] as? String, let tool = MCPTool.all.first(where: { $0.name == name }) else {
             fail(id, -32602, "Unknown XPanel tool")
             return
@@ -92,11 +115,18 @@ final class MCPBridge {
             reply(id, Self.toolResult(error, isError: true))
             return
         }
+        let request: Data
+        do {
+            request = try JSONSerialization.data(withJSONObject: ["id": 1, "method": name, "params": arguments])
+        } catch {
+            fail(id, -32602, "Expected JSON arguments")
+            return
+        }
+        let path = path, inFlight = inFlight
         inFlight.enter()
-        DispatchQueue.global(qos: .userInitiated).async { [self] in
+        DispatchQueue.global(qos: .userInitiated).async {
             defer { inFlight.leave() }
             do {
-                let request = try JSONSerialization.data(withJSONObject: ["id": 1, "method": name, "params": arguments])
                 let response = try ControlSocket.request(path: path, data: request)
                 guard let body = (try? JSONSerialization.jsonObject(with: response)) as? [String: Any],
                     let responseID = body["id"] as? NSNumber, !MCPTool.isBoolean(responseID), responseID == 1
@@ -105,15 +135,15 @@ final class MCPBridge {
                     let message = error["message"] as? String,
                     body["result"] == nil
                 {
-                    reply(id, Self.toolResult("\(code): \(message)", isError: true))
+                    Self.reply(id, Self.toolResult("\(code): \(message)", isError: true))
                 } else if let result = body["result"], body["error"] == nil {
                     let json = try JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed, .withoutEscapingSlashes])
-                    reply(id, Self.toolResult(String(decoding: json, as: UTF8.self)))
+                    Self.reply(id, Self.toolResult(String(decoding: json, as: UTF8.self)))
                 } else {
                     throw ControlSocket.Failure(errorDescription: "Invalid XPanel control response")
                 }
             } catch {
-                reply(id, Self.toolResult(error.localizedDescription, isError: true))
+                Self.reply(id, Self.toolResult(error.localizedDescription, isError: true))
             }
         }
     }
@@ -122,15 +152,17 @@ final class MCPBridge {
         ["content": [["type": "text", "text": text]], "isError": isError]
     }
 
-    private func reply(_ id: Any, _ result: [String: Any]) {
-        emit(["jsonrpc": "2.0", "id": id, "result": result])
+    private static func reply(_ id: RequestID, _ result: [String: Any]) {
+        emit(["jsonrpc": "2.0", "id": id.json, "result": result])
     }
 
-    private func fail(_ id: Any?, _ code: Int, _ message: String) {
-        emit(["jsonrpc": "2.0", "id": id ?? NSNull(), "error": ["code": code, "message": message]])
+    private func reply(_ id: RequestID, _ result: [String: Any]) { Self.reply(id, result) }
+
+    private func fail(_ id: RequestID?, _ code: Int, _ message: String) {
+        Self.emit(["jsonrpc": "2.0", "id": id?.json ?? NSNull(), "error": ["code": code, "message": message]])
     }
 
-    private func emit(_ body: [String: Any]) {
+    private static func emit(_ body: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return }
         output.sync { try? FileHandle.standardOutput.write(contentsOf: data + [0x0A]) }
     }

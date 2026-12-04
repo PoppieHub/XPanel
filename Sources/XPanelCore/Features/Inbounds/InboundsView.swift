@@ -110,8 +110,8 @@ struct InboundRow: View {
 
     private func menu() -> [MenuEntry] {
         var entries: [MenuEntry] = [
-            .action(L("inbounds.menu.duplicate"), onDuplicate),
-            .action(L("inbounds.menu.editSettings"), onEdit),
+            .action(L("inbounds.menu.duplicate")) { onDuplicate() },
+            .action(L("inbounds.menu.editSettings")) { onEdit() },
             .separator,
             .action(L("inbounds.menu.showClients")) {
                 session.clientsFilter = inbound.id
@@ -165,6 +165,7 @@ struct InboundRow: View {
     }
 }
 
+@MainActor
 final class InboundsUI: ObservableObject {
     enum Panel: Equatable {
         case duplicate(Inbound)

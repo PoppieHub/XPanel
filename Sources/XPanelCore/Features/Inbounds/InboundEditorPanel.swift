@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+@MainActor
 final class InboundEditorModel: ObservableObject {
     @Published var draft = InboundDraft()
     @Published var showJSON = false
@@ -17,7 +18,7 @@ struct InboundEditorPanel: View {
 
     private var editing: Inbound? { if case .edit(let ib) = mode { return ib }; return nil }
     private var usedPorts: Set<Int> { Set(session.inbounds.filter { $0.id != editing?.id }.map(\.port)) }
-    private var error: String? { InboundBuilder.validate(m.draft, usedPorts: usedPorts) }
+    private var error: String? { InboundBuilder.validate(m.draft) }
 
     /// Порт у копии как у основы: часто копия идёт на другую ноду
     var body: some View {

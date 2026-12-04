@@ -19,8 +19,9 @@ final class ControlSocket: @unchecked Sendable {
     private let queue = DispatchQueue(label: "xpanel.control")
     private var fd: Int32 = -1
     private var listener: DispatchSourceRead?
-    /// Номер дескриптора после закрытия переиспользуется: ответ ищет своё соединение по объекту, а не по номеру
-    private final class Connection {
+    /// Номер дескриптора после закрытия переиспользуется: ответ ищет своё соединение по объекту, а не по номеру.
+    /// Поля меняются только на `queue`, поэтому объект можно передавать в задачу обработчика.
+    private final class Connection: @unchecked Sendable {
         let fd: Int32
         var source: DispatchSourceRead?
         var buffer = Data()
@@ -116,8 +117,7 @@ final class ControlSocket: @unchecked Sendable {
             conn.pending += 1
             let handler = handler
             Task {
-                var out = await handler(line)
-                out.append(0x0A)
+                let out = await handler(line) + [0x0A]
                 self.queue.async { self.reply(out, to: conn) }
             }
         }

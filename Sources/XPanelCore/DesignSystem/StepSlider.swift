@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+@MainActor
 final class StepSliderModel: ObservableObject {
     @Published var text = ""
     @Published var dragging = false

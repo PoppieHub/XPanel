@@ -31,10 +31,8 @@ extension PanelSession {
     /// В 2.x клиенты живут внутри инбаунда и удаляются вместе с ним; в 3.x остаются, теряется только статистика
     var inboundDeleteWarning: String { isV3 ? L("inbounds.delete.confirmMessage") : L("inbounds.delete.confirmMessage.v2") }
 
-    var usedPorts: Set<Int> { Set(inbounds.map(\.port)) }
-
     func duplicateInbound(_ d: InboundDraft) async -> Bool {
-        if let err = InboundBuilder.validate(d, usedPorts: usedPorts) { show(err, error: true); return false }
+        if let err = InboundBuilder.validate(d) { show(err, error: true); return false }
         return await perform(L("service.inbound.created \(d.remark) \(d.port)")) {
             var settings = d.settingsJSON ?? [:]
             settings["clients"] = []
@@ -57,8 +55,7 @@ extension PanelSession {
 
     /// В 2.x update перезаписывает settings целиком
     func updateInbound(_ ib: Inbound, _ d: InboundDraft) async -> Bool {
-        let others = Set(inbounds.filter { $0.id != ib.id }.map(\.port))
-        if let err = InboundBuilder.validate(d, usedPorts: others) { show(err, error: true); return false }
+        if let err = InboundBuilder.validate(d) { show(err, error: true); return false }
         return await perform(L("service.inbound.updated \(d.remark)")) {
             var settings = d.settingsJSON ?? [:]
             settings["clients"] = ib.settings["clients"].any

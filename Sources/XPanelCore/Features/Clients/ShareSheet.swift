@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+@MainActor
 final class ShareModel: ObservableObject {
     @Published var item: IssuedConnection?
     @Published var sub: SubscriptionSettings?

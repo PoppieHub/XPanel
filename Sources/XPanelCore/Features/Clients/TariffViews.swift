@@ -29,6 +29,7 @@ struct TariffSummary: View {
 }
 
 @Observable
+@MainActor
 final class TariffEditModel {
     var t: Tariff
     init(_ t: Tariff) { self.t = t.forEditing() }

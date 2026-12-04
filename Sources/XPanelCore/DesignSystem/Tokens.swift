@@ -33,7 +33,6 @@ enum Typo {
 
 enum Radius {
     static let control: CGFloat = 9
-    static let card: CGFloat = Space.radius
     static let inner: CGFloat = 12
 }
 

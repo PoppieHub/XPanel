@@ -292,6 +292,7 @@ struct OverviewView: View {
 }
 
 @Observable
+@MainActor
 final class OverviewUI {
     var versions: [String]?
     var picked = ""

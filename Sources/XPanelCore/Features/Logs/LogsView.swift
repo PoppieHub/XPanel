@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+@MainActor
 final class LogsModel: ObservableObject {
     enum Kind: String, CaseIterable, Identifiable { case xray, panel; var id: String { rawValue } }
     @Published var kind: Kind = .xray

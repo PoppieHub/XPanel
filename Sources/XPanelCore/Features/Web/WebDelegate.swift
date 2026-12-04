@@ -4,6 +4,7 @@ import SwiftUI
 import WebKit
 
 /// Встроенная веб-панель: только наш туннель, всё остальное открывается в системном браузере
+@MainActor
 final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let port: Int
     /// Одноразовый скрипт после загрузки страницы (например, открыть форму добавления)
@@ -23,23 +24,18 @@ final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
     }
 
     func webView(
-        _ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
+        _ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge
+    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
             challenge.protectionSpace.host == "127.0.0.1", challenge.protectionSpace.port == port,
             let trust = challenge.protectionSpace.serverTrust
         {
-            completionHandler(.useCredential, URLCredential(trust: trust))
-        } else {
-            completionHandler(.performDefaultHandling, nil)
+            return (.useCredential, URLCredential(trust: trust))
         }
+        return (.performDefaultHandling, nil)
     }
 
-    func webView(
-        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-    ) {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let mainFrame = action.targetFrame?.isMainFrame ?? true
         if mainFrame, !isOurs(action.request.url) {
             if let url = action.request.url, ["http", "https"].contains(url.scheme ?? ""),
@@ -47,26 +43,20 @@ final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
             {
                 NSWorkspace.shared.open(url)
             }
-            decisionHandler(.cancel)
-            return
+            return .cancel
         }
-        decisionHandler(action.shouldPerformDownload ? .download : .allow)
+        return action.shouldPerformDownload ? .download : .allow
     }
 
-    func webView(
-        _ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
-        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
-    ) {
-        if !response.canShowMIMEType {
-            decisionHandler(.download)
-        } else if let http = response.response as? HTTPURLResponse,
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if !response.canShowMIMEType { return .download }
+        if let http = response.response as? HTTPURLResponse,
             let cd = http.value(forHTTPHeaderField: "Content-Disposition"),
             cd.lowercased().contains("attachment")
         {
-            decisionHandler(.download)
-        } else {
-            decisionHandler(.allow)
+            return .download
         }
+        return .allow
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -79,9 +69,8 @@ final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
 
     /// Из предложенного имени берём только имя файла, без путей вида ../
     func download(
-        _ download: WKDownload, decideDestinationUsing response: URLResponse,
-        suggestedFilename: String, completionHandler: @escaping (URL?) -> Void
-    ) {
+        _ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String
+    ) async -> URL? {
         var name = (suggestedFilename as NSString).lastPathComponent
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
         if name.isEmpty || name.hasPrefix(".") { name = "download" + name }
@@ -93,7 +82,7 @@ final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
             dest = dir.appendingPathComponent(ext.isEmpty ? "\(base) \(i)" : "\(base) \(i).\(ext)")
             i += 1
         }
-        completionHandler(dest)
+        return dest
     }
 
     func downloadDidFinish(_ download: WKDownload) { NSSound(named: "Glass")?.play() }
@@ -112,29 +101,28 @@ final class WebDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloa
         return nil
     }
 
-    func webView(
-        _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void
-    ) {
-        let a = NSAlert(); a.messageText = message; a.runModal(); completionHandler()
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        let a = NSAlert()
+        a.messageText = message
+        a.runModal()
     }
 
     func webView(
-        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void
-    ) {
-        let a = NSAlert(); a.messageText = message
-        a.addButton(withTitle: L("common.ok")); a.addButton(withTitle: L("common.cancel"))
-        completionHandler(a.runModal() == .alertFirstButtonReturn)
+        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo
+    ) async -> Bool {
+        let a = NSAlert()
+        a.messageText = message
+        a.addButton(withTitle: L("common.ok"))
+        a.addButton(withTitle: L("common.cancel"))
+        return a.runModal() == .alertFirstButtonReturn
     }
 
     func webView(
-        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-        initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void
-    ) {
+        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo
+    ) async -> [URL]? {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = parameters.allowsMultipleSelection
         p.canChooseDirectories = parameters.allowsDirectories
-        completionHandler(p.runModal() == .OK ? p.urls : nil)
+        return p.runModal() == .OK ? p.urls : nil
     }
 }

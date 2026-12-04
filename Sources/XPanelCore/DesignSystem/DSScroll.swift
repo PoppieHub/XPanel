@@ -37,10 +37,12 @@ struct DSScroll<Content: View>: View {
     }
 }
 
+@MainActor
 final class DSScrollPosition: ObservableObject {
     @Published var position = ScrollPosition(edge: .top)
 }
 
+@MainActor
 final class DSScrollHolder: ObservableObject {
     let s = DSScrollState()
 }
@@ -93,6 +95,7 @@ struct DSScrollMetrics: Equatable {
     var visible: CGFloat = 0
 }
 
+@MainActor
 final class DSScrollState: ObservableObject {
     nonisolated(unsafe) static var alwaysShowThumb = false
     @Published var m = DSScrollMetrics()

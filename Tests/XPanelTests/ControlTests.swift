@@ -96,7 +96,7 @@ func controlTests() async {
         defer { ses.shutdown() }
         let srv = store.servers[0].displayName
         let tariff = await rpc(api, "list_tariffs", ["server": srv])["result"][0]["name"].str
-        func code(_ m: String, _ p: [String: Any]) async -> String {
+        @MainActor func code(_ m: String, _ p: [String: Any]) async -> String {
             var q = p
             q["server"] = srv
             return await rpc(api, m, q)["error"]["code"].str

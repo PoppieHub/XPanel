@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum MenuEntry {
-    case action(String, checked: Bool = false, destructive: Bool = false, () -> Void)
+    case action(String, checked: Bool = false, destructive: Bool = false, @MainActor () -> Void)
     case separator
 
     fileprivate static func makeMenu(_ entries: [Self]) -> NSMenu {
@@ -25,9 +25,9 @@ enum MenuEntry {
     }
 
     private final class ActionItem: NSMenuItem {
-        let run: () -> Void
+        let run: @MainActor () -> Void
 
-        init(title: String, action: @escaping () -> Void) {
+        init(title: String, action: @escaping @MainActor () -> Void) {
             run = action
             super.init(title: title, action: #selector(performAction), keyEquivalent: "")
             target = self

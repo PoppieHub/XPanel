@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 @Observable
+@MainActor
 final class ClientsUI {
     var search = ""
     var selection: Set<String> = []

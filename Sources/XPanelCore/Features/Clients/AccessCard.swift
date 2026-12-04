@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 
+@MainActor
 final class AccessCardModel: ObservableObject {
     enum Tab: Hashable { case sub, links, file }
     @Published var tab: Tab = .sub

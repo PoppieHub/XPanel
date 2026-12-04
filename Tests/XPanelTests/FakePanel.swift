@@ -51,13 +51,15 @@ final class FakePanel {
         "publicIP": ["ipv4": "203.0.113.5", "ipv6": "N/A"],
     ]
 
-    static let realityStream: [String: Any] = [
-        "network": "tcp", "security": "reality",
-        "realitySettings": [
-            "serverNames": ["www.example.com"], "shortIds": ["abcd"],
-            "settings": ["publicKey": "PUBKEY", "fingerprint": "chrome", "spiderX": "/"],
-        ],
-    ]
+    static var realityStream: [String: Any] {
+        [
+            "network": "tcp", "security": "reality",
+            "realitySettings": [
+                "serverNames": ["www.example.com"], "shortIds": ["abcd"],
+                "settings": ["publicKey": "PUBKEY", "fingerprint": "chrome", "spiderX": "/"],
+            ],
+        ]
+    }
 
     init(v3: Bool) {
         self.v3 = v3

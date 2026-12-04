@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 
+@MainActor
 final class EventsUI: ObservableObject {
     @Published var problemsOnly = false
 }

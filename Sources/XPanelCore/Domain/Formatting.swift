@@ -65,14 +65,7 @@ enum Fmt {
 }
 
 extension Fmt {
-    private static let isoPlain: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter(); return f
-    }()
-    private static let isoFrac: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
+    private static let isoFrac = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
     private static let logOut: DateFormatter = {
         let f = DateFormatter()
         f.locale = L10n.locale
@@ -82,7 +75,7 @@ extension Fmt {
 
     /// 3.x отдаёт время журнала в UTC (ISO 8601), показываем в местном; другое — как пришло
     static func logTime(_ s: String) -> String {
-        guard let d = isoPlain.date(from: s) ?? isoFrac.date(from: s) else { return s }
+        guard let d = (try? Date(s, strategy: .iso8601)) ?? (try? isoFrac.parse(s)) else { return s }
         return logOut.string(from: d)
     }
 

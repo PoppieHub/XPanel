@@ -10,6 +10,7 @@ struct ComboOption<T: Hashable> {
     var icon: String? = nil
 }
 
+@MainActor
 final class ComboModel: ObservableObject {
     @Published var text = ""
     @Published var open = false
@@ -33,7 +34,7 @@ final class ComboModel: ObservableObject {
         }
     }
 
-    deinit { if let m = monitor { NSEvent.removeMonitor(m) } }
+    isolated deinit { if let m = monitor { NSEvent.removeMonitor(m) } }
 }
 
 /// Список раскрывается в разметке под полем, чтобы его не обрезал край прокрутки.

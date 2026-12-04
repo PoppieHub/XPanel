@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 
 /// XPANEL_SELFSHOT=<папка>: снять окно в нескольких разделах и выйти
+@MainActor
 enum SelfShot {
     static var dir: String? { ProcessInfo.processInfo.environment["XPANEL_SELFSHOT"] }
     nonisolated(unsafe) static var pending: String?
@@ -10,7 +11,7 @@ enum SelfShot {
     nonisolated(unsafe) static var comboOpen = false
 
     @discardableResult
-    static func hook(_ name: String, _ action: @escaping () -> Void) -> Bool {
+    static func hook(_ name: String, _ action: @escaping @MainActor () -> Void) -> Bool {
         guard dir != nil, pending == name else { return false }
         pending = nil
         DispatchQueue.main.async(execute: action)

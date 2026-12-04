@@ -4,6 +4,7 @@ import CoreImage.CIFilterBuiltins
 import Foundation
 import SwiftUI
 
+@MainActor
 final class Box<T>: ObservableObject {
     @Published var value: T
     init(_ v: T) { value = v }
@@ -40,6 +41,7 @@ struct Ring: View {
     }
 }
 
+@MainActor
 enum QR {
     private static let cache = NSCache<NSString, NSImage>()
 

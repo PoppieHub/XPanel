@@ -104,6 +104,7 @@ extension View {
 
 /// ⌘F из меню: фокус в поле поиска открытого экрана (на экране оно одно)
 @Observable
+@MainActor
 final class DSFocus {
     @MainActor static let shared = DSFocus()
     private(set) var searchTick = 0

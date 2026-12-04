@@ -98,10 +98,18 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         return closed ? [] : session.configuration.httpCookieStorage?.cookies ?? []
     }
 
+    /// Тело `[String: Any]` не Sendable: сериализуем на стороне вызывающего, дальше уходит только Data
     @discardableResult
-    func call(
+    nonisolated(nonsending) func call(
         _ method: String, _ path: String, json: Any? = nil, form: [String: String]? = nil,
         headers: [String: String] = [:], retry: Bool = true
+    ) async throws -> JSON {
+        let body = try json.map { try JSONSerialization.data(withJSONObject: $0) }
+        return try await request(method, path, body: body, form: form, headers: headers, retry: retry)
+    }
+
+    private func request(
+        _ method: String, _ path: String, body: Data?, form: [String: String]?, headers: [String: String], retry: Bool
     ) async throws -> JSON {
         guard let url = URL(string: path, relativeTo: base), url.host == "127.0.0.1" else { throw Failure.badResponse }
         var r = URLRequest(url: url)
@@ -111,8 +119,8 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         if let b = bearer { r.setValue("Bearer \(b)", forHTTPHeaderField: "Authorization") }
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
         if method != "GET", let c = csrf { r.setValue(c, forHTTPHeaderField: "X-CSRF-Token") }
-        if let json {
-            r.httpBody = try JSONSerialization.data(withJSONObject: json)
+        if let body {
+            r.httpBody = body
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         } else if let form {
             var comps = URLComponents()
@@ -138,7 +146,7 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 
         if code == 403, retry, bearer == nil, method != "GET" {
             await refreshCSRF()
-            return try await call(method, path, json: json, form: form, headers: headers, retry: false)
+            return try await request(method, path, body: body, form: form, headers: headers, retry: false)
         }
         if code == 401 || code == 403 || (300..<400).contains(code) { throw Failure.unauthorized }
         if code == 404 { throw Failure.notFound }
@@ -185,8 +193,6 @@ final class PanelAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         }
         await refreshCSRF()
     }
-
-    func logout() async { _ = try? await call("POST", "logout", retry: false) }
 
     /// Самоподписанный сертификат панели допустим: трафик и так идёт внутри SSH
     func urlSession(
