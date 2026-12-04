@@ -44,7 +44,7 @@ struct Sidebar: View {
             .overlay(alignment: .top) { Rectangle().fill(theme.current.line).frame(height: 1) }
         }
         .padding(.top, 14)
-        .background(theme.current.sidebar.ignoresSafeArea())
+        .background(theme.current.sidebar.overlay { WindowDragArea() }.ignoresSafeArea())
     }
 }
 

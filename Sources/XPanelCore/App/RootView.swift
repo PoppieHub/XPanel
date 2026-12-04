@@ -60,7 +60,7 @@ struct RootView: View {
                 .frame(width: compact ? 72 : 252)
             Rectangle().fill(theme.current.line).frame(width: 1).ignoresSafeArea()
             ZStack {
-                theme.current.canvas.ignoresSafeArea()
+                theme.current.canvas.overlay { WindowDragArea() }.ignoresSafeArea()
                 detail.ignoresSafeArea(.container, edges: .top)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
