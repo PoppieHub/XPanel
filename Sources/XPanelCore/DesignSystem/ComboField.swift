@@ -52,6 +52,7 @@ struct ComboField<T: Hashable>: View {
     var initiallyOpen = false
     @State private var m = ComboModel()
     @FocusState private var focused: Bool
+    @Environment(\.fieldLabel) private var fieldLabel
 
     private var showsAll: Bool {
         let q = m.text.trimmingCharacters(in: .whitespaces)
@@ -73,6 +74,7 @@ struct ComboField<T: Hashable>: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 TextField("", text: $m.text, prompt: Text(prompt))
+                    .accessibilityLabel(ifPresent: fieldLabel)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                     .focused($focused)

@@ -79,11 +79,18 @@ struct Segmented<T: Hashable>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Подпись из `Field`: `inputChrome` отдаёт её самому полю ввода, иначе VoiceOver читает безымянное поле
+    @Entry var fieldLabel: String?
+}
+
 private struct FieldChrome: ViewModifier {
     @FocusState private var focused: Bool
+    @Environment(\.fieldLabel) private var label
     let t: AppTheme
     func body(content: Content) -> some View {
         content
+            .accessibilityLabel(ifPresent: label)
             .textFieldStyle(.plain)
             .font(.system(size: 13))
             .focused($focused)
@@ -100,6 +107,11 @@ private struct FieldChrome: ViewModifier {
 
 extension View {
     func inputChrome(_ t: AppTheme) -> some View { modifier(FieldChrome(t: t)) }
+
+    @ViewBuilder
+    func accessibilityLabel(ifPresent label: String?) -> some View {
+        if let label { accessibilityLabel(Text(verbatim: label)) } else { self }
+    }
 }
 
 /// ⌘F из меню: фокус в поле поиска открытого экрана (на экране оно одно)

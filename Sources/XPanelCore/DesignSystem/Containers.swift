@@ -194,11 +194,13 @@ struct Field<Content: View>: View {
         self.content = content()
     }
 
-    /// Подпись и поле — одна группа доступности: агент и VoiceOver находят «Хост», а не безымянное поле ввода
+    /// Подпись и поле — одна группа доступности, и само поле ввода получает подпись через `fieldLabel`:
+    /// агент и VoiceOver находят «Хост», а не безымянное поле
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(Typo.label).foregroundStyle(theme.current.ink).accessibilityHidden(true)
-            content.accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: label))
+            content.environment(\.fieldLabel, label)
+                .accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: label))
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill").font(Typo.caption).foregroundStyle(Tone.danger)
                     .fixedSize(horizontal: false, vertical: true)
