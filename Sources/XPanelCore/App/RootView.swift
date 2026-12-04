@@ -172,10 +172,10 @@ struct Welcome: View {
     private var text: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("welcome.title")
-                .font(Typo.rounded(30, .bold))
+                .font(Typo.hero)
                 .foregroundStyle(theme.current.ink)
             Text("welcome.text")
-                .font(.system(size: 14))
+                .font(Typo.lead)
                 .foregroundStyle(theme.current.muted)
                 .frame(maxWidth: 360, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)

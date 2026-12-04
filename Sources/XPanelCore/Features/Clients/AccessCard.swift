@@ -61,7 +61,7 @@ struct AccessCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(caption).font(Typo.caption).foregroundStyle(theme.current.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(text).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(theme.current.ink)
+                Text(text).font(Typo.monoCompact).foregroundStyle(theme.current.ink)
                     .lineLimit(4).truncationMode(.middle).textSelection(.enabled)
                 copyButton(text)
             }

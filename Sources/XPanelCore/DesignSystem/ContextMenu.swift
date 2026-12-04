@@ -14,7 +14,7 @@ enum MenuEntry {
                 let item = ActionItem(title: title, action: action)
                 item.state = checked ? .on : .off
                 if destructive {
-                    item.attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: NSColor.systemRed])
+                    item.attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: NSColor(Tone.danger)])
                 }
                 menu.addItem(item)
             case .separator:

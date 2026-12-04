@@ -45,7 +45,7 @@ extension PanelSession {
         let history = (0..<90).map { i in
             let t = Double(i)
             return NetSample(
-                id: i, date: Date().addingTimeInterval(t * 2 - 180),
+                id: i,
                 up: 2.2e6 + sin(t / 6) * 1.1e6 + Double((i * 37) % 11) * 1e5,
                 down: 1.8e6 + cos(t / 8) * 0.9e6 + Double((i * 53) % 7) * 1e5)
         }
@@ -70,7 +70,7 @@ extension PanelSession {
             PanelClient(
                 email: e, uuid: UUID().uuidString.lowercased(), password: "", subId: "", enable: en,
                 totalBytes: Int64(total), expiryTime: days.map { Int64((Date().timeIntervalSince1970 + Double($0) * 86400) * 1000) } ?? 0,
-                limitIp: 2, comment: comment, flow: "xtls-rprx-vision", tgId: "", inboundIds: ids,
+                limitIp: 2, comment: comment, flow: "xtls-rprx-vision", inboundIds: ids,
                 up: Int64(used * 0.1), down: Int64(used * 0.9), raw: .null)
         }
         let clients = [

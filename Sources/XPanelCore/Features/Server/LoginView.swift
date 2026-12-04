@@ -29,7 +29,7 @@ struct LoginView: View {
                 if otp {
                     TextField("", text: $m.code, prompt: Text(verbatim: "123456"))
                         .inputChrome(theme.current)
-                        .font(.system(size: 22, weight: .medium, design: .monospaced))
+                        .font(Typo.code)
                         .multilineTextAlignment(.center)
                         .onSubmit(go)
                 } else {

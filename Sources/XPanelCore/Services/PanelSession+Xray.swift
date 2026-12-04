@@ -77,7 +77,7 @@ extension PanelSession {
         return j.array.enumerated().map { i, e in
             XrayLogEntry(
                 id: i, time: e["DateTime"].str, email: e["Email"].str, from: e["FromAddress"].str,
-                to: e["ToAddress"].str, inbound: e["Inbound"].str, outbound: e["Outbound"].str,
+                to: e["ToAddress"].str, outbound: e["Outbound"].str,
                 blocked: e["Event"].int == 1)
         }.reversed()
     }

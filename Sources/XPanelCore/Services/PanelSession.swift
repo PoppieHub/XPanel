@@ -270,7 +270,7 @@ final class PanelSession {
             }
             status = s
             sampleId += 1
-            history.append(NetSample(id: sampleId, date: Date(), up: s.netUp, down: s.netDown))
+            history.append(NetSample(id: sampleId, up: s.netUp, down: s.netDown))
             if history.count > 90 { history.removeFirst(history.count - 90) }
         } catch PanelAPI.Failure.unauthorized {
             handleExpired()

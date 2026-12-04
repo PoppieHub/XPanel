@@ -34,7 +34,7 @@ func maintenanceTests() async {
         checkEqual(off, false, "выключен — объясняем, а не пишем «записей нет»")
     }
     await test("время записи журнала — в местном времени, без ISO-хвоста") {
-        let e = XrayLogEntry(id: 0, time: "2025-01-01T12:00:00Z", email: "", from: "", to: "", inbound: "", outbound: "", blocked: false)
+        let e = XrayLogEntry(id: 0, time: "2025-01-01T12:00:00Z", email: "", from: "", to: "", outbound: "", blocked: false)
         check(!e.displayTime.contains("T") && !e.displayTime.contains("Z"), e.displayTime)
         check(e.displayTime.contains("2025") || e.displayTime.contains("01.01") || e.displayTime.contains("янв"), e.displayTime)
     }

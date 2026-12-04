@@ -206,7 +206,7 @@ func modelTests() async {
         func c(_ exp: Int64, total: Int64 = 0, used: Int64 = 0) -> PanelClient {
             PanelClient(
                 email: "x", uuid: "", password: "", subId: "", enable: true, totalBytes: total, expiryTime: exp,
-                limitIp: 0, comment: "", flow: "", tgId: "", inboundIds: [], up: used, down: 0, raw: .null)
+                limitIp: 0, comment: "", flow: "", inboundIds: [], up: used, down: 0, raw: .null)
         }
         check(c(0).expiryDate == nil)
         checkEqual(Fmt.expiry(c(0)), "Бессрочно")

@@ -9,7 +9,7 @@ func shareLinkTests() async {
     func client(flow: String = "", password: String = "pw") -> PanelClient {
         PanelClient(
             email: "anna", uuid: "uuid-1", password: password, subId: "", enable: true, totalBytes: 0, expiryTime: 0,
-            limitIp: 0, comment: "", flow: flow, tgId: "", inboundIds: [1], up: 0, down: 0, raw: .null)
+            limitIp: 0, comment: "", flow: flow, inboundIds: [1], up: 0, down: 0, raw: .null)
     }
     func q(_ link: String) -> [String: String] {
         let c = URLComponents(string: link)!

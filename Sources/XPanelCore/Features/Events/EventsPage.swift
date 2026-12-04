@@ -50,7 +50,7 @@ struct EventsPage: View {
                 DSScroll {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(groups, id: \.0) { day, list in
-                            Text(day).font(.callout.weight(.semibold)).foregroundStyle(theme.current.muted)
+                            Text(day).font(Typo.small.weight(.semibold)).foregroundStyle(theme.current.muted)
                                 .padding(.top, 8).padding(.leading, 4)
                             ListCard {
                                 ForEach(Array(list.enumerated()), id: \.element.id) { i, e in

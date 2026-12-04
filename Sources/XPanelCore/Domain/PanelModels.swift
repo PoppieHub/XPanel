@@ -36,7 +36,6 @@ struct ServerStatus: Equatable {
 
 struct NetSample: Identifiable, Equatable {
     let id: Int
-    let date: Date
     let up: Double
     let down: Double
 }
@@ -49,7 +48,6 @@ struct Inbound: Identifiable, Equatable {
     var listen: String
     var enable: Bool
     var up: Int64, down: Int64, total: Int64
-    var expiryTime: Int64
     var tag: String
     var settings: JSON
     var stream: JSON
@@ -64,7 +62,6 @@ struct Inbound: Identifiable, Equatable {
         listen = j["listen"].str
         enable = j["enable"].bool
         up = j["up"].int64; down = j["down"].int64; total = j["total"].int64
-        expiryTime = j["expiryTime"].int64
         tag = j["tag"].str
         settings = j["settings"].unwrapped
         stream = j["streamSettings"].unwrapped
@@ -102,7 +99,6 @@ struct PanelClient: Identifiable, Equatable {
     var limitIp: Int
     var comment: String
     var flow: String
-    var tgId: String
     var inboundIds: [Int]
     var up: Int64
     var down: Int64
@@ -130,7 +126,6 @@ struct PanelClient: Identifiable, Equatable {
             limitIp: j["limitIp"].int,
             comment: j["comment"].str,
             flow: j["flow"].str,
-            tgId: j["tgId"].str,
             inboundIds: j["inboundIds"].array.map(\.int),
             up: j["traffic"]["up"].int64,
             down: j["traffic"]["down"].int64,
@@ -163,7 +158,6 @@ struct PanelClient: Identifiable, Equatable {
                     limitIp: c["limitIp"].int,
                     comment: c["comment"].str,
                     flow: c["flow"].str,
-                    tgId: c["tgId"].str,
                     inboundIds: [ib.id],
                     up: st["up"].int64,
                     down: st["down"].int64,
@@ -180,7 +174,6 @@ struct XrayLogEntry: Identifiable, Equatable {
     let email: String
     let from: String
     let to: String
-    let inbound: String
     let outbound: String
     let blocked: Bool
 

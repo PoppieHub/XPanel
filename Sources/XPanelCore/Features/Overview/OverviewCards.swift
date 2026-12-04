@@ -46,7 +46,7 @@ struct NetworkCard: View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 10, height: 3)
             Text(title).foregroundStyle(theme.current.muted)
-            Text(Fmt.speed(v)).font(Typo.rounded(15)).monospacedDigit().foregroundStyle(theme.current.ink)
+            Text(Fmt.speed(v)).font(Typo.metric).monospacedDigit().foregroundStyle(theme.current.ink)
         }
         .font(Typo.body)
         .fixedSize()
