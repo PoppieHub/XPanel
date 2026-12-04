@@ -1,10 +1,11 @@
 import Foundation
 import SwiftUI
 
+/// Экран сервера по состоянию туннеля: не подключён, ключ, подключение, ошибка или `PanelRoot`
 struct ServerScreen: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let server: Server
-    @ObservedObject var tunnel: Tunnel
+    let tunnel: Tunnel
     var onEdit: () -> Void
 
     var body: some View {

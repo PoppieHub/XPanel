@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct TariffSummary: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let tariff: Tariff
     var onEdit: () -> Void
@@ -29,13 +29,14 @@ struct TariffSummary: View {
 }
 
 @Observable
+@MainActor
 final class TariffEditModel {
     var t: Tariff
     init(_ t: Tariff) { self.t = t.forEditing() }
 }
 
 struct TariffEditor: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let isNew: Bool
     var onSave: (Tariff) -> Void
@@ -57,8 +58,7 @@ struct TariffEditor: View {
             Field(L("tariffs.name")) { TextField("", text: $m.t.name).inputChrome(theme.current) }
             Field(L("tariffs.access"), hint: L("tariffs.access.hint")) {
                 InboundTiles(
-                    session: session, selection: Binding(get: { Set(m.t.inboundIds) }, set: { m.t.inboundIds = Array($0).sorted() }),
-                    multiple: session.isV3)
+                    session: session, selection: Binding(get: { Set(m.t.inboundIds) }, set: { m.t.inboundIds = Array($0).sorted() }))
             }
             Field(L("tariffs.traffic"), hint: L("tariffs.traffic.hint")) {
                 StepSlider(

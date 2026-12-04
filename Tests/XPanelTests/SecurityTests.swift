@@ -23,6 +23,11 @@ func securityTests() async {
         check(!a.contains("-A") && !a.contains("-X"))
     }
     await test("команда на сервере: без проброса, строгая проверка ключа, фиксированная строка после цели") {
+        for bad in ["http://h/x'; rm -rf ~; '", "http://h/x$(id)", "file:///etc/passwd", "ftp://h/x"] {
+            check(URL(string: bad).flatMap(RemoteURL.init) == nil, "адрес не попадает в удалённый шелл: \(bad)")
+        }
+        checkEqual(URL(string: "http://h/x`id` b").flatMap(RemoteURL.init)?.value, "http://h/x%60id%60%20b", "кодируется до шелла")
+        check(RemoteURL(URL(string: "https://[2001:db8::1]:2096/clash/Ab-9_x?x=1")!) != nil)
         let a = Tunnel.execArguments(for: server(), command: .stopPanel)
         let pairs = Set(zip(a, a.dropFirst()).map { "\($0) \($1)" })
         check(!a.contains("-L") && !a.contains("-N"), "\(a)")
@@ -172,6 +177,21 @@ func securityTests() async {
             "в тестах на диск ничего не пишется")
     }
 
+    await test("встроенная веб-панель: WebKit видит все методы делегата (необязательные методы с неверной сигнатурой молча пропускаются)") {
+        let d = WebDelegate(port: 28100)
+        for sel in [
+            "webView:decidePolicyForNavigationAction:decisionHandler:", "webView:decidePolicyForNavigationResponse:decisionHandler:",
+            "webView:didReceiveAuthenticationChallenge:completionHandler:", "webView:navigationAction:didBecomeDownload:",
+            "webView:navigationResponse:didBecomeDownload:", "download:decideDestinationUsingResponse:suggestedFilename:completionHandler:",
+            "downloadDidFinish:", "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:",
+            "webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:",
+            "webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:",
+            "webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:", "webView:didFinishNavigation:",
+        ] {
+            check(d.responds(to: NSSelectorFromString(sel)), sel)
+        }
+    }
+
     suite("Журнал событий")
     await test("пишет, читает после перезапуска, обрезает и экспортирует") {
         let d = tempDir("events")
@@ -193,6 +213,9 @@ func securityTests() async {
         again.add(id, .info, "четвёртое")
         checkEqual(again.entries(id).map(\.text), ["Туннель закрыт", "четвёртое"], "остаются последние")
         checkEqual(EventLog(directory: d).entries(id).count, 2, "обрезка сохранена на диск")
+        let perms = try FileManager.default.attributesOfItem(atPath: d.appendingPathComponent(id.uuidString + ".jsonl").path)[
+            .posixPermissions]
+        checkEqual((perms as? NSNumber)?.intValue, 0o600, "после обрезки файл по-прежнему только для владельца")
         again.clear(id)
         check(EventLog(directory: d).entries(id).isEmpty)
     }

@@ -1,6 +1,8 @@
 import Foundation
 
+@MainActor
 final class FakePanel {
+    /// false — старая 3x-ui 2.x: вход есть, путей 3.x нет (404)
     let v3: Bool
     var token: String?
     var user = "admin", pass = "secret"
@@ -51,54 +53,43 @@ final class FakePanel {
         "publicIP": ["ipv4": "203.0.113.5", "ipv6": "N/A"],
     ]
 
-    static let realityStream: [String: Any] = [
-        "network": "tcp", "security": "reality",
-        "realitySettings": [
-            "serverNames": ["www.example.com"], "shortIds": ["abcd"],
-            "settings": ["publicKey": "PUBKEY", "fingerprint": "chrome", "spiderX": "/"],
-        ],
-    ]
+    static var realityStream: [String: Any] {
+        [
+            "network": "tcp", "security": "reality",
+            "realitySettings": [
+                "serverNames": ["www.example.com"], "shortIds": ["abcd"],
+                "settings": ["publicKey": "PUBKEY", "fingerprint": "chrome", "spiderX": "/"],
+            ],
+        ]
+    }
 
-    init(v3: Bool) {
+    init(v3: Bool = true) {
         self.v3 = v3
         let annaV2: [String: Any] = [
             "id": "11111111-1111-1111-1111-111111111111", "email": "anna", "enable": true,
             "totalGB": 0, "expiryTime": 0, "limitIp": 0, "flow": "xtls-rprx-vision", "subId": "sub1",
         ]
         let stats: [[String: Any]] = [["email": "anna", "up": 100, "down": 200, "inboundId": 1]]
-        if v3 {
-            inbounds = [
-                [
-                    "id": 1, "remark": "Reality", "protocol": "vless", "port": 443, "enable": true,
-                    "up": 1, "down": 2, "total": 0, "tag": "in-443",
-                    "settings": ["clients": [annaV2], "decryption": "none"],
-                    "streamSettings": FakePanel.realityStream, "clientStats": stats,
+        inbounds = [
+            [
+                "id": 1, "remark": "Reality", "protocol": "vless", "port": 443, "enable": true,
+                "up": 1, "down": 2, "total": 0, "tag": "in-443",
+                "settings": ["clients": [annaV2], "decryption": "none"],
+                "streamSettings": FakePanel.realityStream, "clientStats": stats,
+            ],
+            [
+                "id": 2, "remark": "Trojan", "protocol": "trojan", "port": 8443, "enable": false,
+                "settings": ["clients": []], "streamSettings": ["network": "ws", "security": "tls"],
+            ],
+            [
+                "id": 3, "remark": "hysteria2 🇫🇮", "protocol": "hysteria", "port": 443, "enable": true,
+                "settings": ["clients": []],
+                "streamSettings": [
+                    "network": "hysteria", "security": "tls",
+                    "tlsSettings": ["serverName": "fi.example.com"],
                 ],
-                [
-                    "id": 2, "remark": "Trojan", "protocol": "trojan", "port": 8443, "enable": false,
-                    "settings": ["clients": []], "streamSettings": ["network": "ws", "security": "tls"],
-                ],
-                [
-                    "id": 3, "remark": "hysteria2 🇫🇮", "protocol": "hysteria", "port": 443, "enable": true,
-                    "settings": ["clients": []],
-                    "streamSettings": [
-                        "network": "hysteria", "security": "tls",
-                        "tlsSettings": ["serverName": "fi.example.com"],
-                    ],
-                ],
-            ]
-        } else {
-            // 2.x: settings/streamSettings — строки с JSON
-            inbounds = [
-                [
-                    "id": 1, "remark": "Reality", "protocol": "vless", "port": 443, "enable": true,
-                    "up": 1, "down": 2, "total": 0, "tag": "in-443",
-                    "settings": String(data: jsonData(["clients": [annaV2], "decryption": "none"]), encoding: .utf8)!,
-                    "streamSettings": String(data: jsonData(FakePanel.realityStream), encoding: .utf8)!,
-                    "sniffing": "{}", "clientStats": stats,
-                ]
-            ]
-        }
+            ],
+        ]
         clientsV3 = [
             [
                 "id": 7, "email": "anna", "uuid": "11111111-1111-1111-1111-111111111111", "subId": "sub1",
@@ -126,9 +117,8 @@ final class FakePanel {
         }
         if p == "getTwoFactorEnable" { return MockURL.ok(twoFactor) }
         if p == "login" {
-            var u = r.json["username"] as? String, pw = r.json["password"] as? String
-            var code = r.json["twoFactorCode"] as? String
-            if u == nil { u = r.form["username"]; pw = r.form["password"]; code = r.form["twoFactorCode"] }
+            let u = r.json["username"] as? String, pw = r.json["password"] as? String
+            let code = r.json["twoFactorCode"] as? String
             guard u == user, pw == pass else { return MockURL.fail("Wrong username or password") }
             if twoFactor && code != otp { return MockURL.fail("Invalid 2FA code") }
             loggedIn = true
@@ -137,37 +127,38 @@ final class FakePanel {
         if p == "csrf-token" { return authorized(r) ? MockURL.ok(csrf) : MockURL.status(401) }
 
         guard authorized(r) else { return MockURL.status(401, "{}", type: "application/json") }
-        if v3, requireCSRF, r.method == "POST", r.headers["Authorization"] == nil, r.headers["X-CSRF-Token"] != csrf {
+        guard v3 else { return MockURL.status(404) }
+        if requireCSRF, r.method == "POST", r.headers["Authorization"] == nil, r.headers["X-CSRF-Token"] != csrf {
             return MockURL.status(403, "{}", type: "application/json")
         }
-        if (p == "panel/api/server/status" || p == "server/status"), panelDown > 0 {
+        if p == "panel/api/server/status", panelDown > 0 {
             panelDown -= 1
             return MockURL.status(502)
         }
-        if r.method == "POST", p.hasPrefix("panel/api/server/installXray/") || p.hasPrefix("server/installXray/") {
+        if r.method == "POST", p.hasPrefix("panel/api/server/installXray/") {
             installedXray = String(p.split(separator: "/").last ?? "")
             return MockURL.ok()
         }
         switch (r.method, p) {
-        case ("GET", "panel/api/server/getXrayVersion") where v3, ("POST", "server/getXrayVersion") where !v3:
+        case ("GET", "panel/api/server/getXrayVersion"):
             return MockURL.ok(["v26.3.27", "v25.10.31"])
-        case ("POST", "panel/api/setting/restartPanel") where v3, ("POST", "panel/setting/restartPanel") where !v3:
+        case ("POST", "panel/api/setting/restartPanel"):
             panelDown = 2
             return MockURL.ok()
-        case ("GET", "panel/api/server/getPanelUpdateInfo") where v3:
+        case ("GET", "panel/api/server/getPanelUpdateInfo"):
             return MockURL.ok(["channel": "stable", "currentVersion": "3.4.1", "latestVersion": "3.11.0", "updateAvailable": true])
-        case ("POST", "panel/api/server/updatePanel") where v3:
+        case ("POST", "panel/api/server/updatePanel"):
             panelDown = 1
             return MockURL.ok(["runId": "42"])
-        case ("GET", "panel/api/server/getUpdateStatus") where v3:
+        case ("GET", "panel/api/server/getUpdateStatus"):
             if pendingUpdateReads > 0 { pendingUpdateReads -= 1; return MockURL.ok(["runId": "42", "state": "pending"]) }
             return MockURL.ok(["runId": "42", "state": updateResult, "exitCode": updateResult == "success" ? 0 : 1])
         default: break
         }
-        return v3 ? routeV3(r) : routeV2(r)
+        return route(r)
     }
 
-    private func routeV3(_ r: MockURL.Req) -> MockURL.Resp {
+    private func route(_ r: MockURL.Req) -> MockURL.Resp {
         let p = r.path
         switch (r.method, p) {
         case ("GET", "panel/api/server/status"):
@@ -226,7 +217,7 @@ final class FakePanel {
             let sub = String(p.dropFirst("panel/api/clients/subLinks/".count))
             guard let c = clientsV3.first(where: { $0["subId"] as? String == sub }) else { return MockURL.ok([String]()) }
             let email = c["email"] as? String ?? ""
-            // Адрес в ссылке — из запроса: через туннель это localhost, если не передан X-Forwarded-Host
+            /// Адрес в ссылке — из запроса: через туннель это localhost, если не передан X-Forwarded-Host
             let host = r.headers["X-Forwarded-Host"] ?? "localhost"
             let links = ((c["inboundIds"] as? [Int]) ?? []).map { id -> String in
                 id == 3
@@ -245,7 +236,6 @@ final class FakePanel {
         if r.method == "POST", p.hasPrefix("panel/api/inbounds/update/") { return MockURL.ok() }
         if r.method == "POST", p.hasPrefix("panel/api/inbounds/del/") { return MockURL.ok() }
         if r.method == "POST", p.hasPrefix("panel/api/clients/update/") {
-            // Как 3x-ui 3.11: клиент заменяется целиком, непереданное обнуляется; ключи протоколов остаются
             let email = String(p.dropFirst("panel/api/clients/update/".count)).removingPercentEncoding ?? ""
             guard let i = clientsV3.firstIndex(where: { $0["email"] as? String == email }) else { return MockURL.fail("not found") }
             let b = r.json
@@ -265,28 +255,8 @@ final class FakePanel {
             if !keepDeletedClients { clientsV3.removeAll { $0["email"] as? String == email } }
             return MockURL.ok()
         }
-        if r.method == "POST", p.hasPrefix("panel/api/clients/") { return MockURL.ok() }  // attach/detach/resetTraffic
+        if r.method == "POST", p.hasPrefix("panel/api/clients/") { return MockURL.ok() }
         return MockURL.status(404)
     }
 
-    private func routeV2(_ r: MockURL.Req) -> MockURL.Resp {
-        let p = r.path
-        switch (r.method, p) {
-        case (_, "panel/api/clients/list"), (_, "panel/api/server/status"): return MockURL.status(404)
-        case ("POST", "server/status"): return MockURL.ok(status)
-        case ("GET", "panel/api/inbounds/list"): return MockURL.ok(inbounds)
-        case ("POST", "panel/api/inbounds/onlines"): return MockURL.ok(onlines)
-        case ("POST", "panel/api/inbounds/lastOnline"): return MockURL.ok(["anna": 1_700_000_000])
-        case ("POST", "panel/api/inbounds/addClient"): return MockURL.ok()
-        case ("POST", "server/restartXrayService"): return MockURL.ok()
-        case ("POST", "server/getNewX25519Cert"): return MockURL.ok(["privateKey": "PRIV", "publicKey": "PUB"])
-        case ("POST", "panel/api/inbounds/add"): return MockURL.ok(["id": 9])
-        default: break
-        }
-        if r.method == "POST", p.hasPrefix("panel/api/inbounds/updateClient/") { return MockURL.ok() }
-        if r.method == "POST", p.contains("/delClient/") { return MockURL.ok() }
-        if r.method == "POST", p.contains("/resetClientTraffic/") { return MockURL.ok() }
-        if r.method == "POST", p.hasPrefix("panel/api/inbounds/update/") { return MockURL.ok() }
-        return MockURL.status(404)
-    }
 }

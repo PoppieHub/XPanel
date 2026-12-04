@@ -1,10 +1,13 @@
 import Foundation
 
+@testable import XPanelCore
+
 final class MockURL: URLProtocol {
     struct Req {
         let method: String
         let url: URL
-        let path: String  // относительно базового пути панели
+        /// Относительно базового пути панели
+        let path: String
         let headers: [String: String]
         let body: Data?
         var json: [String: Any] { jsonObject(body) }
@@ -25,9 +28,21 @@ final class MockURL: URLProtocol {
         var fail: URLError.Code? = nil
     }
 
-    nonisolated(unsafe) static var basePath = "/"
-    nonisolated(unsafe) static var handler: (Req) -> Resp = { _ in Resp(code: 404) }
-    nonisolated(unsafe) static var log: [Req] = []
+    /// Обработчик живёт на главном акторе: подставная панель меняет своё состояние, а тесты его читают
+    typealias Handler = @MainActor @Sendable (Req) -> Resp
+    private static let state = Locked<(basePath: String, handler: Handler, log: [Req])>(("/", { _ in Resp(code: 404) }, []))
+    static var basePath: String {
+        get { state.value.basePath }
+        set { state.value.basePath = newValue }
+    }
+    static var handler: Handler {
+        get { state.value.handler }
+        set { state.value.handler = newValue }
+    }
+    static var log: [Req] {
+        get { state.value.log }
+        set { state.value.log = newValue }
+    }
 
     static func reset(basePath: String) {
         self.basePath = basePath
@@ -82,8 +97,12 @@ final class MockURL: URLProtocol {
         let req = Req(
             method: request.httpMethod ?? "GET", url: url, path: path,
             headers: request.allHTTPHeaderFields ?? [:], body: body)
-        Self.log.append(req)
-        let r = Self.handler(req)
+        let r = DispatchQueue.main.sync {
+            MainActor.assumeIsolated {
+                Self.log.append(req)
+                return Self.handler(req)
+            }
+        }
         if let f = r.fail {
             client?.urlProtocol(self, didFailWithError: URLError(f))
             return

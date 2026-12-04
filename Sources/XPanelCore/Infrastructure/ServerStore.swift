@@ -1,12 +1,14 @@
-import Combine
 import Foundation
+import Observation
 
+/// Список серверов в UserDefaults
 @MainActor
-final class ServerStore: ObservableObject {
-    @Published private(set) var servers: [Server] = []
+@Observable
+final class ServerStore {
+    private(set) var servers: [Server] = []
     private let key = "servers.v1"
 
-    private var demo = false
+    @ObservationIgnored private var demo = false
     private let defaults: UserDefaults
 
     /// При первом запуске переносит пароли из старой связки ключей — до первых подключений

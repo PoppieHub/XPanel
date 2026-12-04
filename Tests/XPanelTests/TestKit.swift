@@ -1,12 +1,13 @@
 import Foundation
 
 /// Минимальный тест-раннер: XCTest и Swift Testing без Xcode недоступны.
+@MainActor
 enum TestRun {
-    nonisolated(unsafe) static var passed = 0
-    nonisolated(unsafe) static var failed: [(String, [String])] = []
-    nonisolated(unsafe) static var skipped: [String] = []
-    nonisolated(unsafe) static var current: [String] = []
-    nonisolated(unsafe) static var filter: String? = ProcessInfo.processInfo.environment["XPANEL_TEST_FILTER"]
+    static var passed = 0
+    static var failed: [(String, [String])] = []
+    static var skipped: [String] = []
+    static var current: [String] = []
+    static let filter: String? = ProcessInfo.processInfo.environment["XPANEL_TEST_FILTER"]
 }
 
 func suite(_ name: String) { print("\n▸ \(name)") }
@@ -26,11 +27,13 @@ func test(_ name: String, _ body: () async throws -> Void) async {
     }
 }
 
+@MainActor
 func skip(_ name: String, _ why: String) {
     TestRun.skipped.append(name)
     print("  – \(name) (пропущен: \(why))")
 }
 
+@MainActor
 func check(
     _ cond: @autoclosure () throws -> Bool, _ msg: @autoclosure () -> String = "",
     file: String = #fileID, line: Int = #line
@@ -42,6 +45,7 @@ func check(
     }
 }
 
+@MainActor
 func checkEqual<T: Equatable>(
     _ a: @autoclosure () throws -> T, _ b: @autoclosure () throws -> T, _ msg: String = "",
     file: String = #fileID, line: Int = #line
@@ -54,6 +58,7 @@ func checkEqual<T: Equatable>(
     }
 }
 
+@MainActor
 func checkThrows(
     _ body: () async throws -> Void, where match: (Error) -> Bool = { _ in true }, _ msg: String = "",
     file: String = #fileID, line: Int = #line

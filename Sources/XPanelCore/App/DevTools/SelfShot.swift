@@ -3,14 +3,15 @@ import Foundation
 import SwiftUI
 
 /// XPANEL_SELFSHOT=<папка>: снять окно в нескольких разделах и выйти
+@MainActor
 enum SelfShot {
     static var dir: String? { ProcessInfo.processInfo.environment["XPANEL_SELFSHOT"] }
-    nonisolated(unsafe) static var pending: String?
+    static var pending: String?
     /// Шаг «combo»: панель выдачи с раскрытым списком «Кому»
-    nonisolated(unsafe) static var comboOpen = false
+    static var comboOpen = false
 
     @discardableResult
-    static func hook(_ name: String, _ action: @escaping () -> Void) -> Bool {
+    static func hook(_ name: String, _ action: @escaping @MainActor () -> Void) -> Bool {
         guard dir != nil, pending == name else { return false }
         pending = nil
         DispatchQueue.main.async(execute: action)
@@ -19,7 +20,6 @@ enum SelfShot {
 
     /// Хук панели клиентов пересоздаётся на каждом шаге: иначе шаг зависит от предыдущего
     /// (с XPANEL_SELFSHOT_ONLY панель не открывалась). Поповер — отдельное окно, его снимаем рядом.
-    @MainActor
     static func run(ui: UIState, store: ServerStore, tunnels: TunnelManager) {
         guard let dir else { return }
         DSScrollState.alwaysShowThumb = true
@@ -70,6 +70,7 @@ enum SelfShot {
             steps.append(("generator", .panel(s.id))); steps.append(("combo", .panel(s.id))); steps.append(("logs", .panel(s.id)));
             steps.append(("exposed", .panel(s.id))); steps.append(("stopped", .panel(s.id))); steps.append(("starting", .panel(s.id)))
             steps.append(("login", .panel(s.id)))
+            steps.append(("too-old", .panel(s.id)))
             if store.servers.count > 1 { steps.append(("events-empty", .events(store.servers[1].id))) }
             steps.append(("symbols", .serverSettings(s.id)))
         }
@@ -123,8 +124,10 @@ enum SelfShot {
             if let s = store.servers.first, let p = tunnels.tunnel(for: s).panel {
                 let name = steps[i].0
                 p.service = name.hasPrefix("stopped") || name.hasPrefix("starting") ? .stopped : .running
-                if name.hasPrefix("starting") { p.busy.insert("panel") } else { p.busy.remove("panel") }
-                p.phase = name.hasPrefix("login") ? .needsCredentials("Неверный логин или пароль") : .ready
+                if name.hasPrefix("starting") { p.busy.insert(.panel) } else { p.busy.remove(.panel) }
+                p.phase =
+                    name.hasPrefix("login")
+                    ? .needsCredentials("Неверный логин или пароль") : name.hasPrefix("too-old") ? .outdated : .ready
             }
             if steps[i].0.hasPrefix("generator") { pending = "generator" }
             if steps[i].0.hasPrefix("panel") || steps[i].0.hasPrefix("start"), let s = store.servers.first {

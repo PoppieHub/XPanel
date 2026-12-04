@@ -28,7 +28,7 @@ struct ConnectingView: View {
 }
 
 struct TrustView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let host: ResolvedHost
     let fingerprints: [String]
     var onTrust: () -> Void
@@ -58,8 +58,7 @@ struct FailureView: View {
     var onRetry: () -> Void
     var onEdit: () -> Void
 
-    /// Сырой ответ ssh показываем, только если в нём есть что-то сверх объяснения
-    /// Ошибку не распознали (заголовок как у пустого лога) или в ответе несколько строк
+    /// Сырой ответ ssh — только если в нём есть что-то сверх объяснения: ошибку не распознали или строк несколько
     private var showRaw: Bool {
         let e = SSHError.explain(message)
         return (!message.isEmpty && e.title == SSHError.explain("").title) || message.contains("\n")
@@ -80,12 +79,14 @@ struct FailureView: View {
 }
 
 struct PanelFailure: View {
+    var title = L("panel.failure.title")
     let message: String
+    var icon = "exclamationmark.triangle.fill"
     var onRetry: () -> Void
     var onEdit: () -> Void
     var body: some View {
-        StateScreen(title: L("panel.failure.title"), message: message) {
-            StateIcon(systemName: "exclamationmark.triangle.fill", tone: Tone.danger)
+        StateScreen(title: title, message: message) {
+            StateIcon(systemName: icon, tone: Tone.danger)
         } actions: {
             Button("server.settings.title", action: onEdit).buttonStyle(.ds(.secondary, .large))
             Button("common.retry", action: onRetry).buttonStyle(.ds(.primary, .large)).keyboardShortcut(.defaultAction)

@@ -3,13 +3,13 @@ import SwiftUI
 
 /// Пустая строка — «без значка».
 struct SymbolPicker: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var selection: String
     let sections: [(title: String, symbols: [String])]
     let noneTitle: String
     let customPrompt: String
     @State private var open = false
-    nonisolated(unsafe) static var openOnAppear = false
+    static var openOnAppear = false
     @State private var custom = ""
 
     var body: some View {

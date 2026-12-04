@@ -15,7 +15,7 @@ func localizationTests() async {
     let strings = catalog?["strings"] as? [String: [String: Any]] ?? [:]
     let catalogKeys = Set(strings.keys.map(norm))
 
-    // Строковые литералы вне комментариев; интерполяция \(…) → «%», как в ключе каталога
+    /// Строковые литералы вне комментариев; интерполяция \(…) → «%», как в ключе каталога
     struct Literal { let file: String; let line: Int; let text: String }
     var literals: [Literal] = []
     var allSource = ""
@@ -36,7 +36,7 @@ func localizationTests() async {
     }
 
     await test("в коде нет русских строк: тексты — ключами из каталога") {
-        // DevTools — демо-данные; InputWords — слова ввода, которые понимаются на обоих языках всегда
+        /// DevTools — демо-данные; InputWords — слова ввода, которые понимаются на обоих языках всегда
         let exempt = ["App/DevTools/", "Domain/InputWords.swift"]
         let ru = literals.filter { l in
             !exempt.contains { l.file.hasPrefix($0) } && l.text.range(of: "[А-Яа-яЁё]", options: .regularExpression) != nil
@@ -55,7 +55,7 @@ func localizationTests() async {
     }
     await test("каждый ключ из кода есть в каталоге") {
         let prefixes = L10nKeys.areas.map { $0 + "." }
-        // Похожие на ключи, но не тексты: имя иконки SF Symbols и ключ хранения тарифов в UserDefaults
+        /// Похожие на ключи, но не тексты: имя иконки SF Symbols и ключ хранения тарифов в UserDefaults
         let notKeys: Set<String> = ["server.rack", "tariffs.%"]
         let missing = literals.filter { l in
             prefixes.contains { l.text.hasPrefix($0) } && !notKeys.contains(l.text) && !catalogKeys.contains(norm(l.text))
@@ -63,7 +63,7 @@ func localizationTests() async {
         check(missing.isEmpty, missing.prefix(20).map { "\($0.file):\($0.line) «\($0.text)»" }.joined(separator: "\n"))
     }
     await test("в каталоге нет ключей, которые код уже не использует") {
-        // Ключ бывает внутри интерполяции другой строки — ищем начало ключа в кавычках по всему исходнику
+        /// Ключ бывает внутри интерполяции другой строки — ищем начало ключа в кавычках по всему исходнику
         let unused = strings.keys.filter { !allSource.contains("\"" + ($0.split(separator: " ").first.map(String.init) ?? $0)) }.sorted()
         check(unused.isEmpty, "не используются: " + unused.prefix(20).joined(separator: ", "))
     }

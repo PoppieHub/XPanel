@@ -3,10 +3,12 @@ import Foundation
 /// Переводы интерфейса (Resources/Localizable.xcstrings, ключи смысловые: «clients.renew.title»).
 /// В приложении — из Bundle.main; тесты подставляют скомпилированный ru.lproj через XPANEL_L10N.
 enum L10n {
-    nonisolated(unsafe) static var bundle: Bundle = {
-        if let p = ProcessInfo.processInfo.environment["XPANEL_L10N"], let b = Bundle(path: p) { return b }
-        return .main
-    }()
+    private static let storedBundle = Locked<Bundle>(
+        ProcessInfo.processInfo.environment["XPANEL_L10N"].flatMap { Bundle(path: $0) } ?? .main)
+    static var bundle: Bundle {
+        get { storedBundle.value }
+        set { storedBundle.value = newValue }
+    }
 
     /// Язык интерфейса: у подставленного ru.lproj — из имени папки, иначе — какой выбрала macOS
     static var language: String {

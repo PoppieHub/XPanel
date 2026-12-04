@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 @Observable
+@MainActor
 final class ClientsUI {
     var search = ""
     var selection: Set<String> = []
@@ -18,7 +19,7 @@ final class ClientsUI {
 }
 
 struct ClientsView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     var notice: ExposedNotice?
     @State private var ui = ClientsUI()
@@ -59,29 +60,7 @@ struct ClientsView: View {
     private var list: some View {
         let visibleRows = rows
         return VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: L("clients.title"), subtitle: subtitle) {
-                let _ = SelfShot.hook("newclient") { ui.panel = .edit(nil) }
-                let _ = SelfShot.hook("generator") { ui.panel = .issue }
-                let _ = SelfShot.hook("share") {
-                    if let client = session.clients.first { ui.panel = .share(client) }
-                }
-                MenuSelect(
-                    selection: $ui.filterInbound,
-                    options: [(0, L("clients.filter.allInbounds"))] + session.inbounds.filter(\.hasClients).map { ($0.id, $0.title) }
-                )
-                .frame(maxWidth: 190)
-                SearchField(text: $ui.search)
-                IconButton(systemName: "person.badge.plus", help: L("clients.addManually")) { ui.panel = .edit(nil) }
-                    .disabled(!session.inbounds.contains { $0.hasClients })
-                Button {
-                    ui.panel = .issue
-                } label: {
-                    Label("access.title", systemImage: "qrcode")
-                }
-                .buttonStyle(.ds(.primary))
-                .keyboardShortcut("n")
-                .disabled(!session.inbounds.contains { $0.hasClients })
-            }
+            PageHeader(title: L("clients.title"), subtitle: subtitle) { headerActions }
 
             TableCard {
                 ClientColumnsHeader(compact: ui.compactColumns)
@@ -130,6 +109,30 @@ struct ClientsView: View {
         } action: {
             ui.compactColumns = $0
         }
+    }
+
+    @ViewBuilder private var headerActions: some View {
+        let _ = SelfShot.hook("newclient") { ui.panel = .edit(nil) }
+        let _ = SelfShot.hook("generator") { ui.panel = .issue }
+        let _ = SelfShot.hook("share") {
+            if let client = session.clients.first { ui.panel = .share(client) }
+        }
+        MenuSelect(
+            selection: $ui.filterInbound,
+            options: [(0, L("clients.filter.allInbounds"))] + session.inbounds.filter(\.hasClients).map { ($0.id, $0.title) }
+        )
+        .frame(maxWidth: 190)
+        SearchField(text: $ui.search)
+        IconButton(systemName: "person.badge.plus", help: L("clients.addManually")) { ui.panel = .edit(nil) }
+            .disabled(!session.inbounds.contains { $0.hasClients })
+        Button {
+            ui.panel = .issue
+        } label: {
+            Label("access.title", systemImage: "qrcode")
+        }
+        .buttonStyle(.ds(.primary))
+        .keyboardShortcut("n")
+        .disabled(!session.inbounds.contains { $0.hasClients })
     }
 
     private var subtitle: String {

@@ -1,14 +1,16 @@
-import Combine
 import Foundation
 import Network
+import Observation
 
+/// Туннели всех серверов; переподключение при смене сети и пробуждении Mac
 @MainActor
-final class TunnelManager: ObservableObject {
-    private var tunnels: [UUID: Tunnel] = [:]
-    var onPanelUserSaved: ((UUID, String) -> Void)?
-    var onPanelPathDetected: ((UUID, String) -> Void)?
+@Observable
+final class TunnelManager {
+    @ObservationIgnored private var tunnels: [UUID: Tunnel] = [:]
+    @ObservationIgnored var onPanelUserSaved: ((UUID, String) -> Void)?
+    @ObservationIgnored var onPanelPathDetected: ((UUID, String) -> Void)?
     /// Без этого macOS усыпляет (App Nap) XPanel, когда окно не на переднем плане: опрос и ответы MCP замирают
-    private var activity: NSObjectProtocol?
+    @ObservationIgnored private var activity: NSObjectProtocol?
     private let pathMonitor = NWPathMonitor()
 
     init() {

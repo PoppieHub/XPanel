@@ -96,7 +96,7 @@ func controlTests() async {
         defer { ses.shutdown() }
         let srv = store.servers[0].displayName
         let tariff = await rpc(api, "list_tariffs", ["server": srv])["result"][0]["name"].str
-        func code(_ m: String, _ p: [String: Any]) async -> String {
+        @MainActor func code(_ m: String, _ p: [String: Any]) async -> String {
             var q = p
             q["server"] = srv
             return await rpc(api, m, q)["error"]["code"].str
@@ -125,10 +125,10 @@ func controlTests() async {
         let (api, ses, store, _) = await setup()
         defer { ses.shutdown() }
         let p: [String: Any] = ["server": store.servers[0].displayName, "email": "anna", "enabled": false]
-        ses.busy.insert("client:anna")
+        ses.busy.insert(.client("anna"))
         let busy = await rpc(api, "set_client_enabled", p)
         checkEqual(busy["error"]["code"].str, "busy")
-        ses.busy.remove("client:anna")
+        ses.busy.remove(.client("anna"))
         ses.show("Готово: выдано 1")
         let r = await rpc(api, "set_client_enabled", p)
         check(r["result"]["ok"].bool, "\(r)")
@@ -180,7 +180,6 @@ nonisolated func controlClient(_ path: String, _ line: String) throws -> String 
     guard ok == 0 else { throw ControlSocket.Failure(errorDescription: "connect \(errno)") }
     let out = Array((line + "\n").utf8)
     _ = write(fd, out, out.count)
-    // Как nc: запрос отправлен и запись закрыта — ответ всё равно должен прийти
     shutdown(fd, SHUT_WR)
     var buf = [UInt8](repeating: 0, count: 65_536)
     var got = [UInt8]()

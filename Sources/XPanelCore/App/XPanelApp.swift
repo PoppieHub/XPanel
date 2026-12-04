@@ -25,14 +25,12 @@ final class AppLock {
             }
             let ctx = LAContext()
             ctx.localizedFallbackTitle = L("lock.enterPassword")
-            let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-                ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("lock.reason")) { ok, _ in c.resume(returning: ok) }
-            }
-            if ok { locked = false }
+            if (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("lock.reason"))) == true { locked = false }
         }
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (() -> Void)?
     var onScreenLock: (() -> Void)?
@@ -64,28 +62,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let ws = NSWorkspace.shared.notificationCenter
         for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            observers.append(ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.onScreenLock?() })
+            observers.append(observe(ws, n) { [weak self] in self?.onScreenLock?() })
         }
-        observers.append(
-            ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.onWake?() })
+        observers.append(observe(ws, NSWorkspace.didWakeNotification) { [weak self] in self?.onWake?() })
         let nc = NotificationCenter.default
         observers.append(
-            nc.addObserver(forName: NSApplication.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] _ in
+            observe(nc, NSApplication.didChangeOcclusionStateNotification) { [weak self] in
                 self?.onVisibilityChange?(NSApp.occlusionState.contains(.visible))
             })
-        observers.append(
-            nc.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                self?.onActivityChange?(true)
-            })
-        observers.append(
-            nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                self?.onActivityChange?(false)
-            })
+        observers.append(observe(nc, NSApplication.didBecomeActiveNotification) { [weak self] in self?.onActivityChange?(true) })
+        observers.append(observe(nc, NSApplication.didResignActiveNotification) { [weak self] in self?.onActivityChange?(false) })
         DispatchQueue.main.async { self.removeViewMenu() }
-        menuObserver = NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) {
-            [weak self] n in
-            guard (n.object as? NSMenu) === NSApp.mainMenu else { return }
-            DispatchQueue.main.async { self?.removeViewMenu() }
+        menuObserver = nc.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) { [weak self] n in
+            let menu = (n.object as? NSMenu).map(ObjectIdentifier.init)
+            MainActor.assumeIsolated {
+                guard let menu, menu == NSApp.mainMenu.map(ObjectIdentifier.init) else { return }
+                DispatchQueue.main.async { self?.removeViewMenu() }
+            }
         }
         signal(SIGTERM, SIG_IGN)
         let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
@@ -98,6 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
+    /// Наблюдатели с очередью .main вызываются на главном потоке, но тип замыкания этого не выражает
+    private func observe(
+        _ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor () -> Void
+    ) -> NSObjectProtocol {
+        center.addObserver(forName: name, object: nil, queue: .main) { _ in MainActor.assumeIsolated { body() } }
+    }
+
     func applicationWillTerminate(_ notification: Notification) { onTerminate?() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
@@ -105,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 public enum XPanelEntry {
     /// Демо не трогает настоящие данные, пароли и Touch ID. Восстановление окон AppKit выключено: после обновления
     /// оно не находит окно SwiftUI, и XPanel запускался без окна (размер и положение окна запоминаются отдельно).
+    @MainActor
     public static func run() {
         Askpass.runIfNeeded()
         if CommandLine.arguments.dropFirst().first == "--mcp" {
@@ -114,7 +115,7 @@ public enum XPanelEntry {
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil {
             AppPaths.support = FileManager.default.temporaryDirectory.appendingPathComponent("xpanel-demo-\(UUID().uuidString)")
             Secrets.memoryOnly = true
-            TariffStore.defaults = UserDefaults(suiteName: "xpanel.demo.\(UUID().uuidString)")!
+            TariffStore.suiteName = "xpanel.demo.\(UUID().uuidString)"
         }
         UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == nil { TunnelRegistry.cleanupStaleSync() }
@@ -124,19 +125,18 @@ public enum XPanelEntry {
 
 struct XPanelApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var store = DemoServers.enabled ? ServerStore.preview(DemoServers.list()) : ServerStore()
-    @StateObject private var tunnels = TunnelManager()
-    @StateObject private var theme = ThemeStore()
+    @State private var store = DemoServers.enabled ? ServerStore.preview(DemoServers.list()) : ServerStore()
+    @State private var tunnels = TunnelManager()
+    @State private var theme = ThemeStore()
     @State private var lock = AppLock()
     @State private var updates = AppUpdates()
-    @StateObject private var ui = UIState()
+    @State private var ui = UIState()
 
     var body: some Scene {
         WindowGroup("XPanel") {
             mainWindow
         }
         .windowStyle(.hiddenTitleBar)
-        .windowBackgroundDragBehavior(.enabled)
         .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             CommandGroup(replacing: .appSettings) {
@@ -172,10 +172,10 @@ struct XPanelApp: App {
         .overlay { ConfirmOverlay() }
         .buttonStyle(.ds(.secondary))
         .toggleStyle(.ds)
-        .environmentObject(store)
-        .environmentObject(tunnels)
-        .environmentObject(theme)
-        .environmentObject(ui)
+        .environment(store)
+        .environment(tunnels)
+        .environment(theme)
+        .environment(ui)
         .tint(theme.current.accent)
         .frame(minWidth: 760, minHeight: 540)
         .onAppear {
@@ -203,7 +203,7 @@ struct XPanelApp: App {
 }
 
 struct LockView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let lock: AppLock
     var body: some View {
         ZStack {

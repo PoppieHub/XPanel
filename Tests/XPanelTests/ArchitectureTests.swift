@@ -36,7 +36,7 @@ func architectureTests() async {
     }
     await test("Domain: чистые модели без ввода-вывода и интерфейса") {
         checkLayer("Domain") { f in
-            f.imports.filter { $0 != "Foundation" }.map { "импорт \($0)" }
+            f.imports.filter { !["Foundation", "Synchronization"].contains($0) }.map { "импорт \($0)" }
                 + uses(
                     f,
                     [

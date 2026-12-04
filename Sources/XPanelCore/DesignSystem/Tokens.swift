@@ -24,6 +24,19 @@ enum Typo {
     static let monoSmall = Font.system(size: 11.5, design: .monospaced)
     static let stateTitle = Font.system(size: 22, weight: .bold, design: .rounded)
     static let navIcon = Font.system(size: 12.5, weight: .medium)
+    /// Приветствие на пустом экране
+    static let hero = rounded(30, .bold)
+    /// Число в карточке (проценты в кольце) и скорость на обзоре
+    static let metricLarge = rounded(22, .bold)
+    static let metric = rounded(15)
+    /// Подпись карточки-кольца и подзаголовок группы (дни в журнале)
+    static let cardLabel = Font.headline
+    static let small = Font.callout
+    static let lead = Font.system(size: 14)
+    /// Ссылка под QR: длинная, помещается в 4 строки
+    static let monoCompact = Font.system(size: 10.5, design: .monospaced)
+    /// Поле кода двухфакторной проверки
+    static let code = Font.system(size: 22, weight: .medium, design: .monospaced)
     static func navItem(selected: Bool) -> Font { .system(size: 13, weight: selected ? .semibold : .regular) }
 
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
@@ -33,7 +46,6 @@ enum Typo {
 
 enum Radius {
     static let control: CGFloat = 9
-    static let card: CGFloat = Space.radius
     static let inner: CGFloat = 12
 }
 

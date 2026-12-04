@@ -3,7 +3,7 @@ import Foundation
 extension PanelSession {
 
     static var xrayConfirmAttempts = 10
-    static var xrayConfirmInterval: UInt64 = 1_000_000_000
+    static var xrayConfirmInterval: Duration = .seconds(1)
 
     enum XrayChange { case starting, stopping, restarting }
 
@@ -23,7 +23,7 @@ extension PanelSession {
         case .restarting: return L("xray.state.restarting")
         case nil:
             if status?.xrayRunning == true { return L("xray.state.running") }
-            return (status?.xrayState ?? "").isEmpty ? L("xray.state.noData") : L("xray.state.stopped")
+            return (status?.xrayState ?? .unknown) == .unknown ? L("xray.state.noData") : L("xray.state.stopped")
         }
     }
 
@@ -32,23 +32,23 @@ extension PanelSession {
     private func changeXray(running: Bool, change: XrayChange, done: String) async {
         let previous = status?.xrayState
         var started = false
-        let ok = await perform(done, key: "xray", reload: false) {
+        let ok = await perform(done, key: .xray, reload: false) {
             started = true
             xrayChange = change
-            try await api.call("POST", serverPrefix + (running ? "restartXrayService" : "stopXrayService"))
+            try await api.call(.post, "panel/api/server/" + (running ? "restartXrayService" : "stopXrayService"))
             expectXray(running: running)
         }
         guard ok else {
             if started { xrayChange = nil }
             return
         }
-        busy.insert("xray")
+        busy.insert(.xray)
         defer {
-            busy.remove("xray")
+            busy.remove(.xray)
             xrayChange = nil
         }
         for _ in 0..<Self.xrayConfirmAttempts {
-            try? await Task.sleep(nanoseconds: Self.xrayConfirmInterval)
+            try? await Task.sleep(for: Self.xrayConfirmInterval)
             await refreshStatus()
             if xrayExpectation == nil { return }
         }
@@ -69,7 +69,7 @@ extension PanelSession {
         let j: JSON
         do {
             j = try await api.call(
-                "POST", "panel/api/server/xraylogs/\(count)",
+                .post, "panel/api/server/xraylogs/\(count)",
                 form: ["filter": "", "showDirect": "true", "showBlocked": "true", "showProxy": "true"])
         } catch PanelAPI.Failure.notFound {
             throw Unsupported(errorDescription: L("errors.xrayLogsUnsupported"))
@@ -77,7 +77,7 @@ extension PanelSession {
         return j.array.enumerated().map { i, e in
             XrayLogEntry(
                 id: i, time: e["DateTime"].str, email: e["Email"].str, from: e["FromAddress"].str,
-                to: e["ToAddress"].str, inbound: e["Inbound"].str, outbound: e["Outbound"].str,
+                to: e["ToAddress"].str, outbound: e["Outbound"].str,
                 blocked: e["Event"].int == 1)
         }.reversed()
     }
@@ -86,13 +86,13 @@ extension PanelSession {
     /// nil — конфигурацию прочитать не удалось.
     func xrayAccessLogEnabled() async -> Bool? {
         if previewAccessLogOff { return false }
-        guard let j = try? await api.call(serverPrefix == "server/" ? "POST" : "GET", serverPrefix + "getConfigJson") else { return nil }
+        guard let j = try? await api.call(.get, "panel/api/server/getConfigJson") else { return nil }
         let access = j.unwrapped["log"]["access"].str.trimmingCharacters(in: .whitespaces)
         return !(access.isEmpty || access.lowercased() == "none")
     }
 
     func panelLogs(count: Int = 300) async throws -> [String] {
-        let j = try await api.call("POST", serverPrefix + "logs/\(count)", form: ["level": "info", "syslog": "false"])
+        let j = try await api.call(.post, "panel/api/server/logs/\(count)", form: ["level": "info", "syslog": "false"])
         return j.array.map { $0.string ?? $0["message"].str }.reversed()
     }
 

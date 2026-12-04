@@ -1,5 +1,25 @@
 import Foundation
 
+/// Методы управления: одно имя и для сокета, и для инструмента MCP.
+/// Маршрутизатор — исчерпывающий switch: новый метод без обработчика не скомпилируется.
+enum ControlMethod: String, CaseIterable, Sendable {
+    case listServers = "list_servers"
+    case addServer = "add_server"
+    case connectServer = "connect_server"
+    case disconnectServer = "disconnect_server"
+    case serverStatus = "server_status"
+    case listInbounds = "list_inbounds"
+    case listClients = "list_clients"
+    case listTariffs = "list_tariffs"
+    case issueAccess = "issue_access"
+    case renewClient = "renew_client"
+    case setClientEnabled = "set_client_enabled"
+    case deleteClient = "delete_client"
+    case restartXray = "restart_xray"
+    case stopXray = "stop_xray"
+}
+
+/// Управление для ИИ: запрос из сокета → действие с сессией панели (docs/CONTROL.md)
 @MainActor
 final class ControlAPI {
     struct Failure: Error {
@@ -40,27 +60,27 @@ final class ControlAPI {
         }
     }
 
-    func call(_ method: String, _ p: JSON) async throws -> Any {
+    func call(_ name: String, _ p: JSON) async throws -> Any {
+        guard let method = ControlMethod(rawValue: name) else { throw Failure("unknown_method", "Unknown method \(name)") }
         switch method {
-        case "list_servers": return store.servers.map(serverInfo)
-        case "add_server": return try addServer(p)
-        case "connect_server": return try await connect(p)
-        case "disconnect_server":
+        case .listServers: return store.servers.map(serverInfo)
+        case .addServer: return try addServer(p)
+        case .connectServer: return try await connect(p)
+        case .disconnectServer:
             let s = try server(p)
             note(s, method)
             tunnels.tunnel(for: s).stop()
             return serverInfo(s)
-        case "server_status": return try status(p)
-        case "list_inbounds": return try listInbounds(p)
-        case "list_clients": return try listClients(p)
-        case "list_tariffs": return try listTariffs(p)
-        case "issue_access": return try await issue(p)
-        case "renew_client": return try await renew(p)
-        case "set_client_enabled": return try await setEnabled(p)
-        case "delete_client": return try await deleteClient(p)
-        case "restart_xray": return try await xray(p, stop: false)
-        case "stop_xray": return try await xray(p, stop: true)
-        default: throw Failure("unknown_method", "Unknown method \(method)")
+        case .serverStatus: return try status(p)
+        case .listInbounds: return try listInbounds(p)
+        case .listClients: return try listClients(p)
+        case .listTariffs: return try listTariffs(p)
+        case .issueAccess: return try await issue(p)
+        case .renewClient: return try await renew(p)
+        case .setClientEnabled: return try await setEnabled(p)
+        case .deleteClient: return try await deleteClient(p)
+        case .restartXray: return try await xray(p, stop: false)
+        case .stopXray: return try await xray(p, stop: true)
         }
     }
 
@@ -91,6 +111,7 @@ final class ControlAPI {
         if let p = t.panel {
             d["panel"] = Self.phaseName(p.phase)
             if case .failed(let msg) = p.phase { d["panel_error"] = msg }
+            if p.phase == .outdated { d["panel_error"] = "The server runs 3x-ui 2.x. XPanel works with 3x-ui 3.x" }
         }
         if let next = nextStep(t) { d["next"] = next }
         return d
@@ -104,6 +125,7 @@ final class ControlAPI {
         switch t.panel?.phase {
         case .needsCredentials: return "Ask the user to sign in to the 3x-ui panel in the XPanel window"
         case .needsOTP: return "Ask the user to enter the two-factor code in the XPanel window"
+        case .outdated: return "Ask the user to update 3x-ui on the server to 3.x, then call connect_server again"
         default: return nil
         }
     }
@@ -126,12 +148,12 @@ final class ControlAPI {
         case .needsCredentials: return "needs_credentials"
         case .needsOTP: return "needs_otp"
         case .ready: return "ready"
-        case .failed: return "failed"
+        case .failed, .outdated: return "failed"
         }
     }
 
-    func note(_ s: Server, _ method: String) {
-        EventLog.shared.add(s.id, .info, L("control.log.command \(method)"))
+    func note(_ s: Server, _ method: ControlMethod) {
+        EventLog.shared.add(s.id, .info, L("control.log.command \(method.rawValue)"))
     }
 
     /// Действия сессии сообщают об ошибке тостом: новый тост-ошибка после действия — это отказ

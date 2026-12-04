@@ -2,15 +2,17 @@ import AppKit
 import Foundation
 import SwiftUI
 
-final class EventsUI: ObservableObject {
-    @Published var problemsOnly = false
+@MainActor
+@Observable
+final class EventsUI {
+    var problemsOnly = false
 }
 
 struct EventsPage: View {
-    @EnvironmentObject var theme: ThemeStore
-    @ObservedObject var log = EventLog.shared
+    @Environment(ThemeStore.self) var theme
+    private var log: EventLog { .shared }
     let server: Server
-    @StateObject private var ui = EventsUI()
+    @State private var ui = EventsUI()
 
     private var items: [LogEvent] {
         let all = log.entries(server.id).reversed()
@@ -48,7 +50,7 @@ struct EventsPage: View {
                 DSScroll {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(groups, id: \.0) { day, list in
-                            Text(day).font(.callout.weight(.semibold)).foregroundStyle(theme.current.muted)
+                            Text(day).font(Typo.small.weight(.semibold)).foregroundStyle(theme.current.muted)
                                 .padding(.top, 8).padding(.leading, 4)
                             ListCard {
                                 ForEach(Array(list.enumerated()), id: \.element.id) { i, e in
@@ -78,17 +80,14 @@ struct EventsPage: View {
     }
 
     private func export() {
-        let p = NSSavePanel()
-        p.nameFieldStringValue = "XPanel — \(server.displayName).txt"
-        p.allowedContentTypes = [.plainText]
-        if p.runModal() == .OK, let url = p.url {
+        if let url = FilePanels.save(name: "XPanel — \(server.displayName).txt", types: [.plainText]) {
             try? log.exportText(server.id, title: server.displayName).write(to: url, atomically: true, encoding: .utf8)
         }
     }
 }
 
 struct EventRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let event: LogEvent
     private static let time: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f

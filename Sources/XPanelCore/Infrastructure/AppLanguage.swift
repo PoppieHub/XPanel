@@ -6,7 +6,13 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case system, en, ru
     var id: String { rawValue }
 
-    nonisolated(unsafe) static var defaults: UserDefaults = .standard
+    /// Хранится имя набора, а не UserDefaults: он не Sendable. nil — стандартный набор.
+    private static let storedSuite = Locked<String?>(nil)
+    static var suiteName: String? {
+        get { storedSuite.value }
+        set { storedSuite.value = newValue }
+    }
+    static var defaults: UserDefaults { suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard }
 
     static var selected: AppLanguage {
         get { AppLanguage(rawValue: defaults.string(forKey: "uiLanguage") ?? "") ?? .system }

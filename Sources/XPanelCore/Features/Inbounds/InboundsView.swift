@@ -2,10 +2,10 @@ import Foundation
 import SwiftUI
 
 struct InboundsView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     var notice: ExposedNotice?
-    @StateObject private var ui = InboundsUI()
+    @State private var ui = InboundsUI()
 
     var body: some View {
         SidePanelHost(item: ui.panel, onClose: { ui.panel = nil }) {
@@ -66,7 +66,7 @@ struct InboundsView: View {
 }
 
 struct InboundRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let inbound: Inbound
     let clients: [PanelClient]
     let onlines: Set<String>
@@ -93,7 +93,7 @@ struct InboundRow: View {
                         get: { inbound.enable },
                         set: { v in Task { await session.setInbound(inbound, enabled: v) } })
                 )
-                .disabled(session.isBusy("inbound:\(inbound.id)"))
+                .disabled(session.isBusy(.inbound(inbound.id)))
                 .labelsHidden()
                 .accessibilityLabel(Text(verbatim: inbound.title))
                 .help(inbound.enable ? L("inbounds.row.turnOff") : L("inbounds.row.turnOn"))
@@ -110,8 +110,8 @@ struct InboundRow: View {
 
     private func menu() -> [MenuEntry] {
         var entries: [MenuEntry] = [
-            .action(L("inbounds.menu.duplicate"), onDuplicate),
-            .action(L("inbounds.menu.editSettings"), onEdit),
+            .action(L("inbounds.menu.duplicate")) { onDuplicate() },
+            .action(L("inbounds.menu.editSettings")) { onEdit() },
             .separator,
             .action(L("inbounds.menu.showClients")) {
                 session.clientsFilter = inbound.id
@@ -119,22 +119,20 @@ struct InboundRow: View {
             },
             .action(L("inbounds.menu.copyTag")) { Dialog.copy(inbound.tag) },
         ]
-        if session.isV3 {
-            entries.append(
-                .action(L("inbounds.menu.resetTraffic")) {
-                    Dialog.confirm(
-                        L("inbounds.reset.confirmTitle \(inbound.title)"), L("inbounds.reset.confirmMessage"),
-                        action: L("inbounds.reset.action")
-                    ) {
-                        Task { await session.resetTraffic(inbound) }
-                    }
-                })
-        }
+        entries.append(
+            .action(L("inbounds.menu.resetTraffic")) {
+                Dialog.confirm(
+                    L("inbounds.reset.confirmTitle \(inbound.title)"), L("inbounds.reset.confirmMessage"),
+                    action: L("inbounds.reset.action")
+                ) {
+                    Task { await session.resetTraffic(inbound) }
+                }
+            })
         return entries + [
             .separator,
             .action(L("common.delete"), destructive: true) {
                 Dialog.confirm(
-                    L("inbounds.delete.confirmTitle \(inbound.title)"), session.inboundDeleteWarning,
+                    L("inbounds.delete.confirmTitle \(inbound.title)"), L("inbounds.delete.confirmMessage"),
                     action: L("common.delete")
                 ) {
                     Task { await session.delete(inbound) }
@@ -165,7 +163,9 @@ struct InboundRow: View {
     }
 }
 
-final class InboundsUI: ObservableObject {
+@MainActor
+@Observable
+final class InboundsUI {
     enum Panel: Equatable {
         case duplicate(Inbound)
         case edit(Inbound)
@@ -176,5 +176,5 @@ final class InboundsUI: ObservableObject {
             }
         }
     }
-    @Published var panel: Panel?
+    var panel: Panel?
 }

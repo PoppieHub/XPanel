@@ -1,5 +1,6 @@
 import Foundation
 
+/// Продление: новый срок, трафик, применение тарифа
 enum Renewal {
     static let maxDays = 36_500
     static let maxGB = 100_000.0

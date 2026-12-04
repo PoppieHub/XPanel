@@ -1,5 +1,6 @@
 import Foundation
 
+/// Выдача доступа по тарифу: люди, инбаунды, лимиты; проверка имён и разделение на новых и продляемых
 struct IssueRequest: Equatable {
     var inboundIds: Set<Int> = []
     var people: [String] = []
@@ -58,6 +59,7 @@ struct IssueRequest: Equatable {
     var totalBytes: Int64 { Int64(max(0, limitGB) * 1_073_741_824) }
 }
 
+/// Итог выдачи одному человеку: ссылки, подписка или ошибка
 struct IssuedConnection: Identifiable, Equatable {
     var id: String { email }
     let email: String

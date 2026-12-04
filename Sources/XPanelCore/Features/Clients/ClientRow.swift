@@ -9,7 +9,7 @@ enum ClientCols {
 }
 
 struct ClientColumnsHeader: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var compact = false
     var body: some View {
         HStack(spacing: 16) {
@@ -23,7 +23,7 @@ struct ClientColumnsHeader: View {
 }
 
 struct ClientRowView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let client: PanelClient
     let session: PanelSession
     let selected: Bool
@@ -38,7 +38,7 @@ struct ClientRowView: View {
             columns
                 .pressable(c.email, id: "client:\(c.email)", selected: selected, open: (L("clients.open"), open), action: select)
             Toggle("", isOn: Binding(get: { c.enable }, set: { v in Task { await session.setClient(c, enabled: v) } }))
-                .disabled(session.isBusy("client:\(c.email)"))
+                .disabled(session.isBusy(.client(c.email)))
                 .labelsHidden().controlSize(.small)
                 .accessibilityLabel(Text(verbatim: c.email))
                 .frame(width: ClientCols.toggle, alignment: .trailing)

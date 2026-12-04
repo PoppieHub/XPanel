@@ -10,13 +10,15 @@ struct ComboOption<T: Hashable> {
     var icon: String? = nil
 }
 
-final class ComboModel: ObservableObject {
-    @Published var text = ""
-    @Published var open = false
-    @Published var highlighted = 0
-    @Published var outsideClicks = 0
-    var frame: CGRect = .zero
-    private var monitor: Any?
+@MainActor
+@Observable
+final class ComboModel {
+    var text = ""
+    var open = false
+    var highlighted = 0
+    var outsideClicks = 0
+    @ObservationIgnored var frame: CGRect = .zero
+    @ObservationIgnored private var monitor: Any?
 
     /// Клик по пустому месту окна на macOS не снимает фокус с поля — ловим его сами, пока список открыт.
     func watchOutside(_ on: Bool) {
@@ -33,12 +35,12 @@ final class ComboModel: ObservableObject {
         }
     }
 
-    deinit { if let m = monitor { NSEvent.removeMonitor(m) } }
+    isolated deinit { if let m = monitor { NSEvent.removeMonitor(m) } }
 }
 
 /// Список раскрывается в разметке под полем, чтобы его не обрезал край прокрутки.
 struct ComboField<T: Hashable>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var value: T
     let options: [ComboOption<T>]
     var prompt = ""
@@ -48,8 +50,9 @@ struct ComboField<T: Hashable>: View {
     var custom: ((T) -> ComboOption<T>)? = nil
     var maxRows = 6
     var initiallyOpen = false
-    @StateObject private var m = ComboModel()
+    @State private var m = ComboModel()
     @FocusState private var focused: Bool
+    @Environment(\.fieldLabel) private var fieldLabel
 
     private var showsAll: Bool {
         let q = m.text.trimmingCharacters(in: .whitespaces)
@@ -71,6 +74,7 @@ struct ComboField<T: Hashable>: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 TextField("", text: $m.text, prompt: Text(prompt))
+                    .accessibilityLabel(ifPresent: fieldLabel)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                     .focused($focused)
@@ -121,7 +125,8 @@ struct ComboField<T: Hashable>: View {
                 m.open = true
                 m.highlighted = rows.firstIndex { $0.value == value } ?? 0
             } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(150))
                     if !focused, m.open { commitTyped(); m.open = false }
                 }
             }

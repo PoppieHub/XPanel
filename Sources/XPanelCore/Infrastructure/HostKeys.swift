@@ -1,5 +1,6 @@
 import Foundation
 
+/// Ключ хоста: ssh -G, поиск в known_hosts, ssh-keyscan и отпечатки для подтверждения человеком
 enum HostKeys {
     enum Status {
         case known(ResolvedHost)

@@ -1,5 +1,6 @@
 import Foundation
 
+/// Варианты сроков, трафика, устройств и разбор их ввода
 enum Presets {
     static let serverFlags = [
         "🇳🇱", "🇩🇪", "🇫🇮", "🇸🇪", "🇫🇷", "🇬🇧", "🇺🇸", "🇨🇦", "🇨🇭", "🇦🇹", "🇵🇱", "🇨🇿", "🇱🇻", "🇱🇹", "🇪🇪", "🇳🇴",
@@ -7,12 +8,10 @@ enum Presets {
     ]
     static let serverSymbols = ["⚡️", "🚀", "🛡️", "🌍", "🏠", "💼", "🧪", "🔥", "⭐️", "🌙", "☁️", "🎮", "🧭", "🔒", "📡", "🐳"]
 
-    static let traffic: [(Double, String)] = [0, 10, 50, 100, 300, 500, 1024].map { ($0, trafficText($0)) }
     static let days: [(Int, String)] = [
         (0, L("presets.days.noExpiry")), (7, L("presets.days.week")), (30, L("presets.days.month")),
         (90, L("presets.days.threeMonths")), (180, L("presets.days.halfYear")), (365, L("presets.days.year")),
     ]
-    static let devices: [(Int, String)] = [0, 1, 2, 3, 5].map { ($0, devicesText($0)) }
 
     static let trafficStops: [(Double, String)] = [
         (10, "10"), (50, "50"), (100, "100"), (300, "300"),

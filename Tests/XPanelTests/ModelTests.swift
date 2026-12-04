@@ -186,27 +186,23 @@ func modelTests() async {
         checkEqual(JSON.parse(Data((p["settings"] as! String).utf8))?["clients"][0]["email"].str, "anna")
     }
     await test("клиенты 3.x") {
-        let c = PanelClient.fromV3(JSON.parse(jsonData(FakePanel(v3: true).clientsV3[0]))!)
+        let c = PanelClient(JSON.parse(jsonData(FakePanel(v3: true).clientsV3[0]))!)
         checkEqual(c.email, "anna"); checkEqual(c.uuid, "11111111-1111-1111-1111-111111111111")
         checkEqual(c.inboundIds, [1]); checkEqual(c.used, 300); checkEqual(c.limitIp, 2)
         check(abs(c.progress - 300.0 / 10_737_418_240) < 1e-12)
         check(c.enable)
     }
-    await test("клиенты 2.x собираются из инбаундов и сливаются по email") {
-        var a = FakePanel(v3: true).inbounds[0]; a["id"] = 1
-        var b = a; b["id"] = 5
-        let list = [a, b].map { Inbound(JSON.parse(jsonData($0))!) }
-        let cs = PanelClient.fromInbounds(list)
-        checkEqual(cs.count, 1)
-        checkEqual(cs.first?.inboundIds, [1, 5])
-        checkEqual(cs.first?.up, 100); checkEqual(cs.first?.down, 200)
-        checkEqual(cs.first?.uuid, "11111111-1111-1111-1111-111111111111")
+    await test("состояние Xray из статуса панели") {
+        checkEqual(XrayState(panel: "running"), .running)
+        checkEqual(XrayState(panel: "stop"), .stopped)
+        checkEqual(XrayState(panel: "error"), .stopped, "ошибка запуска — тоже не работает")
+        checkEqual(XrayState(panel: ""), .unknown, "статуса нет — нет данных, а не «остановлен»")
     }
     await test("срок и лимиты клиента") {
         func c(_ exp: Int64, total: Int64 = 0, used: Int64 = 0) -> PanelClient {
             PanelClient(
-                email: "x", uuid: "", password: "", subId: "", enable: true, totalBytes: total, expiryTime: exp,
-                limitIp: 0, comment: "", flow: "", tgId: "", inboundIds: [], up: used, down: 0, raw: .null)
+                email: "x", uuid: "", subId: "", enable: true, totalBytes: total, expiryTime: exp,
+                limitIp: 0, comment: "", flow: "", inboundIds: [], up: used, down: 0, raw: .null)
         }
         check(c(0).expiryDate == nil)
         checkEqual(Fmt.expiry(c(0)), "Бессрочно")

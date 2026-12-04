@@ -12,14 +12,14 @@ func apiTests() async {
         let fake = FakePanel(v3: true); fake.install(basePath: "/secret/")
         let api = PanelAPI(base: URL(string: "http://127.0.0.1:28100/secret/")!, configuration: MockURL.config())
         api.invalidate()
-        await checkThrows({ try await api.call("GET", "panel/api/server/status") })
+        await checkThrows({ try await api.call(.get, "panel/api/server/status") })
         let code = await api.statusCode("")
         checkEqual(code, 0)
     }
     await test("распаковывает ответ {success, obj}") {
         MockURL.reset(basePath: "/secret/")
         MockURL.handler = { _ in MockURL.ok(["x": 1]) }
-        let v = try await api().call("GET", "panel/api/server/status")
+        let v = try await api().call(.get, "panel/api/server/status")
         checkEqual(v["x"].int, 1)
         checkEqual(MockURL.log.first?.path, "panel/api/server/status")
         checkEqual(MockURL.log.first?.headers["X-Requested-With"], "XMLHttpRequest")
@@ -28,7 +28,7 @@ func apiTests() async {
         MockURL.reset(basePath: "/secret/")
         MockURL.handler = { _ in MockURL.fail("Не хватает прав") }
         await checkThrows(
-            { try await api().call("POST", "x") },
+            { try await api().call(.post, "x") },
             where: { ($0 as? PanelAPI.Failure) == .panel("Не хватает прав") })
     }
     await test("коды ответов: 401/403 → вход, 3xx → вход, 404 → нет функции, HTML → вход, 500 → код") {
@@ -46,7 +46,7 @@ func apiTests() async {
             MockURL.reset(basePath: "/secret/")
             MockURL.handler = { _ in resp }
             await checkThrows(
-                { try await api().call("GET", "x", retry: false) },
+                { try await api().call(.get, "x", retry: false) },
                 where: { ($0 as? PanelAPI.Failure) == expected }, "ожидалось \(expected)")
         }
     }
@@ -54,7 +54,7 @@ func apiTests() async {
         MockURL.reset(basePath: "/secret/")
         MockURL.handler = { _ in MockURL.ok() }
         for evil in ["http://evil.example/x", "//evil.example/x", "https://192.0.2.14/"] {
-            await checkThrows({ try await api().call("GET", evil) }, "\(evil)")
+            await checkThrows({ try await api().call(.get, evil) }, "\(evil)")
         }
         check(MockURL.log.isEmpty, "ни одного запроса наружу: \(MockURL.log.map(\.url))")
     }
@@ -65,9 +65,9 @@ func apiTests() async {
         let login = MockURL.requests("login").first
         checkEqual(login?.json["username"] as? String, "admin")
         check(login?.headers["Content-Type"]?.contains("json") == true)
-        _ = try await a.call("POST", "panel/api/clients/onlines")
+        _ = try await a.call(.post, "panel/api/clients/onlines")
         checkEqual(MockURL.requests("panel/api/clients/onlines").last?.headers["X-CSRF-Token"], fake.csrf)
-        _ = try await a.call("GET", "panel/api/inbounds/list")
+        _ = try await a.call(.get, "panel/api/inbounds/list")
         check(MockURL.requests("panel/api/inbounds/list").last?.headers["X-CSRF-Token"] == nil, "GET без CSRF")
     }
     await test("неверный пароль → понятная ошибка, сессии нет") {
@@ -77,34 +77,10 @@ func apiTests() async {
             where: { ($0 as? PanelAPI.Failure) == .panel("Wrong username or password") })
         check(!fake.loggedIn)
     }
-    await test("старые панели: если JSON не принят, вход формой") {
-        let fake = FakePanel(v3: false); fake.install(basePath: "/secret/")
-        let inner = MockURL.handler
-        MockURL.handler = { r in
-            if r.path == "login", r.headers["Content-Type"]?.contains("json") == true { return MockURL.status(415) }
-            return inner(r)
-        }
-        try await api().login(user: "admin", password: "secret", otp: nil)
-        let reqs = MockURL.requests("login")
-        checkEqual(reqs.count, 2)
-        check(reqs.last?.headers["Content-Type"]?.contains("x-www-form-urlencoded") == true)
-        checkEqual(reqs.last?.form["password"], "secret")
-        check(fake.loggedIn)
-    }
-    await test("пароль со спецсимволами в форме не искажается") {
-        let fake = FakePanel(v3: false); fake.pass = "p+ss&w=rd %"; fake.install(basePath: "/secret/")
-        let inner = MockURL.handler
-        MockURL.handler = { r in
-            if r.path == "login", r.headers["Content-Type"]?.contains("json") == true { return MockURL.status(415) }
-            return inner(r)
-        }
-        try await api().login(user: "admin", password: "p+ss&w=rd %", otp: nil)
-        check(fake.loggedIn, "пароль дошёл без изменений")
-    }
     await test("403 из-за CSRF → обновить токен и повторить один раз") {
         let fake = FakePanel(v3: true); fake.loggedIn = true; fake.install(basePath: "/secret/")
         let a = api()
-        _ = try await a.call("POST", "panel/api/clients/onlines")
+        _ = try await a.call(.post, "panel/api/clients/onlines")
         let reqs = MockURL.requests("panel/api/clients/onlines")
         checkEqual(reqs.count, 2, "повтор после 403")
         checkEqual(reqs.last?.headers["X-CSRF-Token"], fake.csrf)
@@ -113,7 +89,7 @@ func apiTests() async {
     await test("API-токен уходит в Authorization") {
         let fake = FakePanel(v3: true); fake.token = "tok"; fake.install(basePath: "/secret/")
         let a = api(); a.bearer = "tok"
-        _ = try await a.call("GET", "panel/api/server/status")
+        _ = try await a.call(.get, "panel/api/server/status")
         checkEqual(MockURL.log.last?.headers["Authorization"], "Bearer tok")
     }
     await test("statusCode: проверка, есть ли панель по пути") {

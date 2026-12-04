@@ -1,5 +1,6 @@
 import Foundation
 
+/// Поиск пути веб-панели на сервере, если она не отвечает по «/»
 enum PanelProbe {
     /// Читает webBasePath панели на сервере по SSH (только ключ; пароль/логин панели не извлекаются)
     static func detectBasePath(_ s: Server) async -> String? {

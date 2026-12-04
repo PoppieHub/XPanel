@@ -1,5 +1,6 @@
 import Foundation
 
+/// Настройки подписки панели (setting/all) и адреса подписки и файлов JSON/Clash
 struct SubscriptionSettings: Equatable {
     var enabled = false
     var port = 2096

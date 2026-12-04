@@ -2,17 +2,25 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
+import Synchronization
 
 /// Секреты (пароли SSH и панели, токены): AES-GCM, ключ в Secure Enclave с доступом по Touch ID / паролю Mac.
 /// Запись — без отпечатка (нужен только открытый ключ), чтение — одно подтверждение за запуск.
 /// Системная связка ключей не подходит: без Team ID macOS спрашивает пароль после каждой сборки.
 enum Secrets {
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var cache: [String: String] = [:]
-    nonisolated(unsafe) private static var unlocked = false
-    nonisolated(unsafe) private static var inFlight: Task<Bool, Never>?
+    private struct State {
+        var cache: [String: String] = [:]
+        var unlocked = false
+        var inFlight: Task<Bool, Never>?
+        var memoryOnly = false
+    }
+    private static let state = Mutex(State())
+
     /// Только память (для тестов): ничего не пишется на диск и в Secure Enclave
-    nonisolated(unsafe) static var memoryOnly = false
+    static var memoryOnly: Bool {
+        get { state.withLock { $0.memoryOnly } }
+        set { state.withLock { $0.memoryOnly = newValue } }
+    }
 
     struct Entry: Codable, Equatable { let eph: Data; let box: Data }
 
@@ -76,92 +84,86 @@ enum Secrets {
     }
 
     static var needsUnlock: Bool {
-        if memoryOnly { return false }
-        lock.lock(); defer { lock.unlock() }
-        return !unlocked && !loadVault().isEmpty
+        state.withLock { !$0.memoryOnly && !$0.unlocked && !loadVault().isEmpty }
     }
 
-    /// Расшифровать все записи. context — уже подтверждённый LAContext (тогда второго запроса не будет).
-    /// NSLock.lock() в async-функциях запрещён в Swift 6 — только withLock без await внутри
+    /// Расшифровать все записи; параллельные вызовы ждут один общий запрос Touch ID
     @discardableResult
-    static func unlock(context: LAContext? = nil, reason: String = L("service.unlock.reason")) async -> Bool {
-        let (task, owner): (Task<Bool, Never>?, Bool) = lock.withLock {
-            if unlocked { return (nil, false) }
-            if let t = inFlight { return (t, false) }
-            let t = Task { await performUnlock(context: context, reason: reason) }
-            inFlight = t
+    static func unlock(reason: String = L("service.unlock.reason")) async -> Bool {
+        let (task, owner): (Task<Bool, Never>?, Bool) = state.withLock {
+            if $0.unlocked { return (nil, false) }
+            if let t = $0.inFlight { return (t, false) }
+            let t = Task { await performUnlock(reason: reason) }
+            $0.inFlight = t
             return (t, true)
         }
         guard let task else { return true }
         let ok = await task.value
-        if owner { lock.withLock { inFlight = nil } }
+        if owner { state.withLock { $0.inFlight = nil } }
         return ok
     }
 
-    private static func performUnlock(context: LAContext?, reason: String) async -> Bool {
+    private static func performUnlock(reason: String) async -> Bool {
         let vault = loadVault()
         if vault.isEmpty {
-            lock.withLock { unlocked = true }
+            state.withLock { $0.unlocked = true }
             return true
         }
         guard let blob = try? Data(contentsOf: keyURL) else { return false }
-        let ctx = context ?? LAContext()
-        if context == nil {
-            ctx.localizedFallbackTitle = L("service.unlock.usePassword")
-            let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-                ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in c.resume(returning: ok) }
-            }
-            guard ok else { return false }
+        let ctx = LAContext()
+        ctx.localizedFallbackTitle = L("service.unlock.usePassword")
+        do {
+            guard try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) else { return false }
+        } catch {
+            return false
         }
-        return await Task.detached { () -> Bool in
-            guard let key = try? SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: blob, authenticationContext: ctx)
-            else { return false }
-            var out: [String: String] = [:]
-            for (account, e) in vault {
-                if let s = open(e, agree: { try key.sharedSecretFromKeyAgreement(with: $0) }) { out[account] = s }
-            }
-            lock.withLock {
-                for (k, v) in out where cache[k] == nil { cache[k] = v }
-                unlocked = true
-            }
-            return true
-        }.value
+        guard let key = try? SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: blob, authenticationContext: ctx)
+        else { return false }
+        var out: [String: String] = [:]
+        for (account, e) in vault {
+            if let s = open(e, agree: { try key.sharedSecretFromKeyAgreement(with: $0) }) { out[account] = s }
+        }
+        state.withLock {
+            for (k, v) in out where $0.cache[k] == nil { $0.cache[k] = v }
+            $0.unlocked = true
+        }
+        return true
     }
 
     static func set(_ value: String, account: String) {
-        if value.isEmpty { delete(account: account); return }
-        lock.lock()
-        if cache[account] == value { lock.unlock(); return }
-        cache[account] = value
-        lock.unlock()
-        if memoryOnly { return }
+        if value.isEmpty { return delete(account: account) }
+        let skip = state.withLock {
+            if $0.cache[account] == value { return true }
+            $0.cache[account] = value
+            return $0.memoryOnly
+        }
+        if skip { return }
         guard let pub = try? publicKey(), let entry = seal(value, to: pub) else { return }
-        lock.lock()
-        var v = loadVault()
-        v[account] = entry
-        saveVault(v)
-        lock.unlock()
+        state.withLock { _ in
+            var v = loadVault()
+            v[account] = entry
+            saveVault(v)
+        }
     }
 
     /// Только из памяти: до unlock() вернёт nil для зашифрованных записей
     static func get(account: String) -> String? {
-        lock.lock(); defer { lock.unlock() }
-        return cache[account]
+        state.withLock { $0.cache[account] }
     }
 
     static func has(account: String) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        return cache[account] != nil || (!memoryOnly && loadVault()[account] != nil)
+        state.withLock { $0.cache[account] != nil || (!$0.memoryOnly && loadVault()[account] != nil) }
     }
 
     static func delete(account: String) {
-        lock.lock()
-        cache[account] = nil
-        if memoryOnly { lock.unlock(); return }
-        var v = loadVault()
-        if v.removeValue(forKey: account) != nil { saveVault(v) }
-        lock.unlock()
-        LegacyKeychain.delete(account: account)
+        let memoryOnly = state.withLock {
+            $0.cache[account] = nil
+            guard !$0.memoryOnly else { return true }
+            var v = loadVault()
+            if v.removeValue(forKey: account) != nil { saveVault(v) }
+            return false
+        }
+        if !memoryOnly { LegacyKeychain.delete(account: account) }
     }
 
     static func migrateLegacy(accounts: [String]) {

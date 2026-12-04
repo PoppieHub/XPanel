@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct FooterRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     let icon: String
     let selected: Bool

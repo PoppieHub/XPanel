@@ -1,29 +1,56 @@
 import Darwin
 import Foundation
 
-struct ProcResult { let code: Int32; let out: String }
+struct ProcResult {
+    let code: Int32
+    let out: String
+    /// Пусто, если stderr слит с out
+    var err = ""
+}
 
-/// Запуск утилиты без шелла: аргументы передаются массивом
-func runTool(_ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:]) async -> ProcResult {
-    await Task.detached {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: path)
-        p.arguments = args
-        p.standardInput = FileHandle.nullDevice
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        p.standardError = pipe
-        var env = ProcessInfo.processInfo.environment
-        for k in ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"] { env.removeValue(forKey: k) }
-        env.merge(extra) { _, new in new }
-        p.environment = env
-        do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
-        let deadline = DispatchTime.now() + timeout
-        DispatchQueue.global().asyncAfter(deadline: deadline) { if p.isRunning { p.terminate() } }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return ProcResult(code: p.terminationStatus, out: String(data: data, encoding: .utf8) ?? "")
-    }.value
+/// Запуск утилиты без шелла: аргументы передаются массивом.
+/// Ожидание процесса блокирует поток — поэтому на GCD, а не в пуле Swift Concurrency (он размером с число ядер).
+func runTool(
+    _ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:], separateErrors: Bool = false
+) async -> ProcResult {
+    await withCheckedContinuation { c in
+        DispatchQueue.global(qos: .userInitiated).async {
+            c.resume(returning: runToolBlocking(path, args, timeout: timeout, env: extra, separateErrors: separateErrors))
+        }
+    }
+}
+
+private func runToolBlocking(
+    _ path: String, _ args: [String], timeout: TimeInterval, env extra: [String: String], separateErrors: Bool
+) -> ProcResult {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: path)
+    p.arguments = args
+    p.standardInput = FileHandle.nullDevice
+    let pipe = Pipe()
+    let errPipe = Pipe()
+    p.standardOutput = pipe
+    p.standardError = separateErrors ? errPipe : pipe
+    p.environment = AskpassChannel.processEnvironment(adding: extra)
+    do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if p.isRunning { p.terminate() } }
+    let errors = Locked(Data())
+    let group = DispatchGroup()
+    if separateErrors {
+        DispatchQueue.global().async(group: group) { errors.value = errPipe.fileHandleForReading.readDataToEndOfFile() }
+    }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    group.wait()
+    return ProcResult(
+        code: p.terminationStatus, out: String(data: data, encoding: .utf8) ?? "", err: String(decoding: errors.value, as: UTF8.self))
+}
+
+/// Проверка порта — короткий блокирующий connect, тоже вне пула Swift Concurrency
+func isLocalPortOpenAsync(_ port: Int) async -> Bool {
+    await withCheckedContinuation { c in
+        DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: isLocalPortOpen(port)) }
+    }
 }
 
 func isLocalPortOpen(_ port: Int) -> Bool {

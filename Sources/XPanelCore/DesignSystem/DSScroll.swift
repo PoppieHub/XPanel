@@ -2,14 +2,14 @@ import Foundation
 import SwiftUI
 
 struct DSScroll<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     /// Не выше содержимого: короткая таблица не растягивает карточку до низа окна
     var fitsContent = false
     @ViewBuilder var content: Content
     @State private var contentHeight: CGFloat?
-    @StateObject private var pos = DSScrollPosition()
+    @State private var pos = DSScrollPosition()
     /// Не наблюдаем: смещение меняется каждый кадр прокрутки, перерисовываться должен только ползунок
-    @StateObject private var holder = DSScrollHolder()
+    @State private var holder = DSScrollHolder()
 
     var body: some View {
         let s = holder.s
@@ -37,17 +37,21 @@ struct DSScroll<Content: View>: View {
     }
 }
 
-final class DSScrollPosition: ObservableObject {
-    @Published var position = ScrollPosition(edge: .top)
+@MainActor
+@Observable
+final class DSScrollPosition {
+    var position = ScrollPosition(edge: .top)
 }
 
-final class DSScrollHolder: ObservableObject {
+@MainActor
+@Observable
+final class DSScrollHolder {
     let s = DSScrollState()
 }
 
 struct DSScrollThumb: View {
-    @EnvironmentObject var theme: ThemeStore
-    @ObservedObject var s: DSScrollState
+    @Environment(ThemeStore.self) var theme
+    let s: DSScrollState
     let pos: DSScrollPosition
 
     var body: some View {
@@ -93,24 +97,25 @@ struct DSScrollMetrics: Equatable {
     var visible: CGFloat = 0
 }
 
-final class DSScrollState: ObservableObject {
-    nonisolated(unsafe) static var alwaysShowThumb = false
-    @Published var m = DSScrollMetrics()
-    @Published var visible = false
-    @Published var hoverThumb = false
-    @Published var dragging = false
-    var hoverArea = false
-    var dragStart: CGFloat = 0
-    private var hideWork: DispatchWorkItem?
+@MainActor
+@Observable
+final class DSScrollState {
+    static var alwaysShowThumb = false
+    var m = DSScrollMetrics()
+    var visible = false
+    var hoverThumb = false
+    var dragging = false
+    @ObservationIgnored var hoverArea = false
+    @ObservationIgnored var dragStart: CGFloat = 0
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
 
     func flash() {
         if !visible { visible = true }
-        hideWork?.cancel()
-        let w = DispatchWorkItem { [weak self] in
-            guard let self, !self.dragging, !self.hoverThumb else { return }
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1300))
+            guard !Task.isCancelled, let self, !self.dragging, !self.hoverThumb else { return }
             self.visible = false
         }
-        hideWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3, execute: w)
     }
 }

@@ -1,11 +1,12 @@
 import Foundation
 import SwiftUI
 
+/// Раздел сервера после подключения: вход в панель, ошибки, служба остановлена или вкладки
 struct PanelRoot: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let server: Server
     let session: PanelSession
-    @ObservedObject var tunnel: Tunnel
+    let tunnel: Tunnel
     var onEdit: () -> Void
 
     var body: some View {
@@ -23,6 +24,10 @@ struct PanelRoot: View {
                 }
             case .failed(let msg):
                 PanelFailure(message: msg, onRetry: { Task { await session.signIn() } }, onEdit: onEdit)
+            case .outdated:
+                PanelFailure(
+                    title: L("panel.outdated.title"), message: L("errors.panelTooOld"), icon: "arrow.up.circle.fill",
+                    onRetry: { Task { await session.signIn() } }, onEdit: onEdit)
             case .ready:
                 switch session.service {
                 case .running:
@@ -32,7 +37,7 @@ struct PanelRoot: View {
                 case .updating:
                     ConnectingView(title: L("panel.updating.title"), detail: L("panel.updating.detail"))
                 case .stopped:
-                    ServiceStoppedView(busy: session.isBusy("panel")) { Task { await session.startService() } }
+                    ServiceStoppedView(busy: session.isBusy(.panel)) { Task { await session.startService() } }
                 }
             }
         }
@@ -78,7 +83,7 @@ struct ServiceStoppedView: View {
 
 /// Короткая плашка над разделом; как закрыть доступ — по кнопке, чтобы не занимать экран инструкцией
 struct ExposedNotice: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let port: Int
     var dismiss: () -> Void
     @State private var help = false

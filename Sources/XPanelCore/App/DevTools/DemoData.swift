@@ -41,11 +41,11 @@ extension PanelSession {
         s.swapCur = 0.2e9; s.swapTotal = 1e9
         s.netUp = 3.1e6; s.netDown = 2.4e6; s.sent = 812e9; s.recv = 790e9
         s.uptime = 1_210_000; s.loads = [0.42, 0.38, 0.31]; s.tcp = 214; s.udp = 31
-        s.xrayState = "running"; s.xrayVersion = "26.3.27"; s.panelVersion = "3.4.1"; s.ipv4 = "203.0.113.24"
+        s.xrayState = .running; s.xrayVersion = "26.3.27"; s.panelVersion = "3.4.1"; s.ipv4 = "203.0.113.24"
         let history = (0..<90).map { i in
             let t = Double(i)
             return NetSample(
-                id: i, date: Date().addingTimeInterval(t * 2 - 180),
+                id: i,
                 up: 2.2e6 + sin(t / 6) * 1.1e6 + Double((i * 37) % 11) * 1e5,
                 down: 1.8e6 + cos(t / 8) * 0.9e6 + Double((i * 53) % 7) * 1e5)
         }
@@ -68,9 +68,9 @@ extension PanelSession {
         func cl(_ e: String, _ ids: [Int], _ used: Double, _ total: Double, _ days: Int?, _ en: Bool, _ comment: String = "") -> PanelClient
         {
             PanelClient(
-                email: e, uuid: UUID().uuidString.lowercased(), password: "", subId: "", enable: en,
+                email: e, uuid: UUID().uuidString.lowercased(), subId: "", enable: en,
                 totalBytes: Int64(total), expiryTime: days.map { Int64((Date().timeIntervalSince1970 + Double($0) * 86400) * 1000) } ?? 0,
-                limitIp: 2, comment: comment, flow: "xtls-rprx-vision", tgId: "", inboundIds: ids,
+                limitIp: 2, comment: comment, flow: "xtls-rprx-vision", inboundIds: ids,
                 up: Int64(used * 0.1), down: Int64(used * 0.9), raw: .null)
         }
         let clients = [
@@ -79,11 +79,19 @@ extension PanelSession {
             cl("old-router", [3], 1e9, 10e9, -5, false),
         ]
         previewUpdate = PanelUpdateInfo(current: "3.4.1", latest: "3.11.0", available: true)
+        previewLinks = Dictionary(
+            uniqueKeysWithValues: clients.map { c in
+                let links = c.inboundIds.compactMap { id in inbounds.first { $0.id == id } }.map { ib in
+                    "\(ib.proto)://\(c.uuid)@203.0.113.24:\(ib.port)?type=\(ib.network)&security=\(ib.security)&pbk=demo&fp=chrome#\(ib.remark)-\(c.email)"
+                        .replacingOccurrences(of: " ", with: "%20")
+                }
+                return (c.email, links)
+            })
         remote = { _ in ProcResult(code: 0, out: "") }
         previewAccessLogOff = true
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == "overflow" {
             s.cpu = 100; s.memCur = s.memTotal; s.diskCur = s.diskTotal * 0.999; s.sent = 9.8e15; s.recv = 1.2e16
-            s.xrayState = "error";
+            s.xrayState = .stopped;
             s.xrayError =
                 "Failed to start: main: failed to load config files: [/usr/local/x-ui/bin/config.json] > infra/conf: failed to build inbound config with tag inbound-443 > infra/conf: invalid REALITY privateKey"
             s.uptime = 400 * 86400; s.tcp = 123_456; s.udp = 98_765

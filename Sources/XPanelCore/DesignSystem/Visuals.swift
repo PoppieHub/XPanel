@@ -4,13 +4,8 @@ import CoreImage.CIFilterBuiltins
 import Foundation
 import SwiftUI
 
-final class Box<T>: ObservableObject {
-    @Published var value: T
-    init(_ v: T) { value = v }
-}
-
 struct Ring: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     /// Доля 0...1
     let value: Double
@@ -20,10 +15,10 @@ struct Ring: View {
         let color = v > 0.9 ? Color(hex: 0xEF5B5B) : (v > 0.75 ? Color(hex: 0xF2A93B) : theme.current.accent)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline).foregroundStyle(theme.current.ink).lineLimit(1)
+                Text(title).font(Typo.cardLabel).foregroundStyle(theme.current.ink).lineLimit(1)
                 Spacer(minLength: 6)
                 Text("\(Int((v * 100).rounded()))%")
-                    .font(Typo.rounded(22, .bold)).monospacedDigit()
+                    .font(Typo.metricLarge).monospacedDigit()
                     .foregroundStyle(theme.current.ink)
             }
             GeometryReader { g in
@@ -34,12 +29,13 @@ struct Ring: View {
                 }
             }
             .frame(height: 6)
-            Text(caption).font(.callout).foregroundStyle(theme.current.muted).monospacedDigit()
+            Text(caption).font(Typo.small).foregroundStyle(theme.current.muted).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }
 
+@MainActor
 enum QR {
     private static let cache = NSCache<NSString, NSImage>()
 
@@ -64,7 +60,7 @@ enum QR {
 /// Один Canvas вместо Swift Charts: тот при каждом изменении размера окна заново строит всю раскладку
 /// (на «Обзоре» это было ~70% времени шага).
 struct LineChart: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let primary: [Double]
     let secondary: [Double]
     var label: (Double) -> String
@@ -126,7 +122,7 @@ struct LineChart: View {
 }
 
 struct TunnelRings: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.controlActiveState) private var activeState
     var animated = true

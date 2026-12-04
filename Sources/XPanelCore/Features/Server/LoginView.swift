@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 @Observable
+@MainActor
 final class LoginModel {
     var user = ""
     var password = ""
@@ -10,7 +11,7 @@ final class LoginModel {
 }
 
 struct LoginView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let server: Server
     let error: String?
     let otp: Bool
@@ -28,7 +29,7 @@ struct LoginView: View {
                 if otp {
                     TextField("", text: $m.code, prompt: Text(verbatim: "123456"))
                         .inputChrome(theme.current)
-                        .font(.system(size: 22, weight: .medium, design: .monospaced))
+                        .font(Typo.code)
                         .multilineTextAlignment(.center)
                         .onSubmit(go)
                 } else {

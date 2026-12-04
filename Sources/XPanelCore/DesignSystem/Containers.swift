@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct Card<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var padding: CGFloat = Space.card
     var fillHeight = false
     @ViewBuilder var content: Content
@@ -16,7 +16,7 @@ struct Card<Content: View>: View {
 }
 
 struct ListCard<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
@@ -30,7 +30,7 @@ struct ListCard<Content: View>: View {
 /// Таблица в карточке: заголовки колонок стоят на месте, прокручиваются только строки внутри карточки.
 /// Карточка занимает высоту до низа страницы, а короткий список — по содержимому.
 struct TableCard<Header: View, Rows: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @ViewBuilder var header: Header
     @ViewBuilder var rows: Rows
 
@@ -51,17 +51,18 @@ struct TableCard<Header: View, Rows: View>: View {
 }
 
 struct RowDivider: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var inset: CGFloat = 18
     var body: some View { Rectangle().fill(theme.current.line).frame(height: 1).padding(.leading, inset) }
 }
 
 struct PageHeader<Actions: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var subtitle: String? = nil
     @ViewBuilder var actions: Actions
 
+    /// За заголовок и пустое место шапки окно можно тащить, как за фон
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(Typo.title).foregroundStyle(theme.current.ink).lineLimit(1)
@@ -69,6 +70,7 @@ struct PageHeader<Actions: View>: View {
                 Text(subtitle).font(Typo.body).foregroundStyle(theme.current.muted).lineLimit(1)
             }
         }
+        .overlay { WindowDragArea() }
     }
 
     /// Шапка прижата влево: раскладка в столбик уже доступной ширины, и родительский VStack поставил бы её по центру
@@ -88,6 +90,7 @@ struct PageHeader<Actions: View>: View {
         .padding(.horizontal, Space.page)
         .padding(.top, 22)
         .padding(.bottom, 22)
+        .background { WindowDragArea() }
     }
 }
 
@@ -100,7 +103,7 @@ extension PageHeader where Actions == EmptyView {
 }
 
 struct Disclosure<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var subtitle: String? = nil
     @Binding var isOpen: Bool
@@ -157,7 +160,7 @@ struct WrapStack: Layout {
 }
 
 struct SettingsCard<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     let subtitle: String?
     @ViewBuilder var content: Content
@@ -181,7 +184,7 @@ struct SettingsCard<Content: View>: View {
 }
 
 struct Field<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let label: String
     let hint: String?
     let error: String?
@@ -194,11 +197,13 @@ struct Field<Content: View>: View {
         self.content = content()
     }
 
-    /// Подпись и поле — одна группа доступности: агент и VoiceOver находят «Хост», а не безымянное поле ввода
+    /// Подпись и поле — одна группа доступности, и само поле ввода получает подпись через `fieldLabel`:
+    /// агент и VoiceOver находят «Хост», а не безымянное поле
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(Typo.label).foregroundStyle(theme.current.ink).accessibilityHidden(true)
-            content.accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: label))
+            content.environment(\.fieldLabel, label)
+                .accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: label))
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill").font(Typo.caption).foregroundStyle(Tone.danger)
                     .fixedSize(horizontal: false, vertical: true)
@@ -212,7 +217,7 @@ struct Field<Content: View>: View {
 }
 
 struct InfoRow<Accessory: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let label: String
     let value: String
     var mono = false

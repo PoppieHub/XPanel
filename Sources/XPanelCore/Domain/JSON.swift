@@ -71,7 +71,7 @@ enum JSON: Decodable, Equatable {
     var object: [String: JSON] { if case .object(let o) = self { return o }; return [:] }
     var isNull: Bool { self == .null }
 
-    /// В 3x-ui 2.x settings/streamSettings приходят строкой с JSON внутри
+    /// Панель отдаёт вложенный JSON строкой (settings, streamSettings, конфиг Xray)
     var unwrapped: JSON {
         if case .string(let s) = self, let d = s.data(using: .utf8), let j = JSON.parse(d) {
             switch j {

@@ -6,7 +6,7 @@ struct DSToggleStyle: ToggleStyle {
 }
 
 private struct DSToggleBody: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var enabled
     let configuration: ToggleStyleConfiguration
@@ -36,7 +36,7 @@ extension ToggleStyle where Self == DSToggleStyle {
 }
 
 struct Segmented<T: Hashable>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Namespace private var ns
     @State private var hovered: T?
     @Binding var selection: T
@@ -79,11 +79,18 @@ struct Segmented<T: Hashable>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Подпись из `Field`: `inputChrome` отдаёт её самому полю ввода, иначе VoiceOver читает безымянное поле
+    @Entry var fieldLabel: String?
+}
+
 private struct FieldChrome: ViewModifier {
     @FocusState private var focused: Bool
+    @Environment(\.fieldLabel) private var label
     let t: AppTheme
     func body(content: Content) -> some View {
         content
+            .accessibilityLabel(ifPresent: label)
             .textFieldStyle(.plain)
             .font(.system(size: 13))
             .focused($focused)
@@ -100,18 +107,24 @@ private struct FieldChrome: ViewModifier {
 
 extension View {
     func inputChrome(_ t: AppTheme) -> some View { modifier(FieldChrome(t: t)) }
+
+    @ViewBuilder
+    func accessibilityLabel(ifPresent label: String?) -> some View {
+        if let label { accessibilityLabel(Text(verbatim: label)) } else { self }
+    }
 }
 
 /// ⌘F из меню: фокус в поле поиска открытого экрана (на экране оно одно)
 @Observable
+@MainActor
 final class DSFocus {
-    @MainActor static let shared = DSFocus()
+    static let shared = DSFocus()
     private(set) var searchTick = 0
     func requestSearch() { searchTick += 1 }
 }
 
 struct SearchField: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var text: String
     var prompt = L("common.search")
     @FocusState private var focused: Bool
@@ -138,9 +151,9 @@ struct SearchField: View {
 }
 
 struct CopyField: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let text: String
-    @StateObject private var copied = Box(false)
+    @State private var copied = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -148,9 +161,9 @@ struct CopyField: View {
                 .font(Typo.mono).foregroundStyle(theme.current.ink)
                 .lineLimit(1).truncationMode(.middle)
                 .textSelection(.enabled)
-            Image(systemName: copied.value ? "checkmark" : "doc.on.doc")
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(copied.value ? theme.current.accent : theme.current.muted)
+                .foregroundStyle(copied ? theme.current.accent : theme.current.muted)
                 .frame(width: 14)
         }
         .padding(.horizontal, 11).frame(height: 30)
@@ -160,18 +173,21 @@ struct CopyField: View {
         .pressable(text, action: copy)
         .accessibilityHint(L("common.copy"))
         .help("common.copy")
-        .animation(.easeOut(duration: 0.15), value: copied.value)
+        .animation(.easeOut(duration: 0.15), value: copied)
     }
 
     private func copy() {
         Dialog.copy(text)
-        copied.value = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied.value = false }
+        copied = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(1400))
+            copied = false
+        }
     }
 }
 
 struct MenuSelect<T: Hashable>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var selection: T
     let options: [(T, String)]
     @State private var hovered = false
@@ -200,7 +216,7 @@ struct MenuSelect<T: Hashable>: View {
 }
 
 struct JSONEditor: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var text: String
     var height: CGFloat = 180
 

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 
+/// Вход в одну панель 3x-ui и всё, что с ней делается: опрос, данные, действия через `perform`. Живёт, пока открыт туннель
 @MainActor
 @Observable
 final class PanelSession {
@@ -10,6 +11,8 @@ final class PanelSession {
         case needsOTP(String?)
         case ready
         case failed(String)
+        /// На сервере 3x-ui 2.x: вход остановлен, нужно обновить панель
+        case outdated
     }
     enum Tab: String, CaseIterable, Identifiable {
         case overview, inbounds, clients, logs, web
@@ -48,9 +51,18 @@ final class PanelSession {
     /// Команда на сервере по SSH (задаёт туннель)
     @ObservationIgnored var remote: ((RemoteCommand) async -> ProcResult)?
     @ObservationIgnored var previewUpdate: PanelUpdateInfo?
+    /// Демо: ссылки, которые отдала бы панель
+    @ObservationIgnored var previewLinks: [String: [String]]?
     /// Демо: журнал подключений как на свежей 3x-ui (access-лог выключен)
     @ObservationIgnored var previewAccessLogOff = false
-    var busy: Set<String> = []
+    /// Действие, которое сейчас идёт: пока оно в наборе, его кнопка заблокирована, повтор игнорируется
+    enum BusyKey: Hashable, Sendable {
+        case xray, panel
+        case client(String)
+        case inbound(Int)
+    }
+
+    var busy: Set<BusyKey> = []
     var clientsFilter: Int?
     @ObservationIgnored private(set) var xrayExpectation: Bool?
     /// Какое действие с Xray сейчас идёт: от него зависит статус («перезапускается…»), а не от ожидаемого состояния
@@ -65,11 +77,9 @@ final class PanelSession {
     let server: Server
     let host: ResolvedHost
     let api: PanelAPI
-    @ObservationIgnored private(set) var isV3 = true
-    @ObservationIgnored private(set) var serverPrefix = "panel/api/server/"
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var sampleId = 0
-    @ObservationIgnored private var otpRequired = false
+    @ObservationIgnored var otpRequired = false
     @ObservationIgnored var linkHostCache: String?
 
     /// Объекты интерфейса с временем жизни сессии (веб-панель); сервис не знает их типов.
@@ -85,109 +95,13 @@ final class PanelSession {
 
     deinit { pollTask?.cancel() }
 
-    func signIn(user: String? = nil, password: String? = nil, otp: String? = nil, remember: Bool = true) async {
-        phase = .signingIn
-        if !triedDetect, server.normalizedPath == "/" {
-            let code = await api.statusCode("")
-            if code == 404 {
-                triedDetect = true
-                if let p = await PanelProbe.detectBasePath(server), p != "/" {
-                    log(.info, L("service.panel.pathDetected"))
-                    onPathDetected?(p)
-                    return
-                }
-                log(.error, L("service.panel.pathNotDetected"))
-                phase = .failed(L("errors.panelNotFoundNoPath \(server.panelURL.absoluteString)"))
-                return
-            }
-            if code == 0 {
-                phase = .failed(PanelAPI.Failure.unreachable.localizedDescription)
-                return
-            }
-        }
-        if Secrets.needsUnlock { await Secrets.unlock() }
-        do {
-            switch server.panelAuth {
-            case .token:
-                guard let t = Secrets.get(account: server.panelTokenAccount), !t.isEmpty else {
-                    phase = .failed(L("errors.noToken"))
-                    return
-                }
-                api.bearer = t
-            case .password:
-                let u = user ?? server.panelUser
-                guard let p = password ?? Secrets.get(account: server.panelPasswordAccount), !u.isEmpty, !p.isEmpty else {
-                    phase = .needsCredentials(nil)
-                    return
-                }
-                if otp == nil, await api.twoFactorEnabled() {
-                    otpRequired = true
-                    pendingUser = u; pendingPassword = p; pendingRemember = remember
-                    phase = .needsOTP(nil)
-                    return
-                }
-                do {
-                    try await api.login(user: u, password: p, otp: otp)
-                } catch PanelAPI.Failure.panel(let msg) {
-                    let reason = msg.isEmpty ? L("service.signIn.badCredentials") : msg
-                    log(.error, L("service.signIn.failed \(reason)"))
-                    if otpRequired {
-                        phase = .needsOTP(msg.isEmpty ? L("errors.badOTP") : msg)
-                    } else {
-                        phase = .needsCredentials(msg.isEmpty ? L("errors.badCredentials") : msg)
-                    }
-                    return
-                }
-                if remember, password != nil {
-                    Secrets.set(p, account: server.panelPasswordAccount)
-                }
-                if user != nil { onCredentialsSaved?(u) }
-            }
-            try await detectVersion()
-            log(.success, L("service.signIn.done"))
-            phase = .ready
-            for a in attachments.values { await a.sessionDidSignIn(self) }
-            await refreshAll()
-            startPolling()
-        } catch let e as PanelAPI.Failure where e == .notFound || (e == .unauthorized && server.panelAuth == .password) {
-            if !triedDetect, server.normalizedPath == "/" {
-                triedDetect = true
-                if let p = await PanelProbe.detectBasePath(server), p != "/" {
-                    onPathDetected?(p)
-                    return
-                }
-            }
-            phase = .failed(L("errors.panelNotFound \(server.panelURL.absoluteString)"))
-        } catch {
-            phase = .failed(error.localizedDescription)
-        }
-    }
-
-    @ObservationIgnored private var pendingUser = ""
-    @ObservationIgnored private var pendingPassword = ""
-    @ObservationIgnored private var pendingRemember = true
+    /// Логин и пароль, пока ждём код 2FA
+    @ObservationIgnored var pendingUser = ""
+    @ObservationIgnored var pendingPassword = ""
+    @ObservationIgnored var pendingRemember = true
     @ObservationIgnored var onCredentialsSaved: ((String) -> Void)?
     @ObservationIgnored var onPathDetected: ((String) -> Void)?
-    @ObservationIgnored private var triedDetect = false
-
-    func submitOTP(_ code: String) async {
-        await signIn(user: pendingUser, password: pendingPassword, otp: code, remember: pendingRemember)
-    }
-
-    private func detectVersion() async throws {
-        do {
-            _ = try await api.call("GET", "panel/api/clients/list")
-            isV3 = true
-        } catch PanelAPI.Failure.notFound {
-            isV3 = false
-        }
-        do {
-            _ = try await api.call("GET", "panel/api/server/status")
-            serverPrefix = "panel/api/server/"
-        } catch PanelAPI.Failure.notFound {
-            serverPrefix = "server/"
-        }
-    }
+    @ObservationIgnored var triedDetect = false
 
     /// Экран этой сессии открыт и окно видно: статус раз в 2 с. Иначе — раз в 30 с (хватает, чтобы заметить падение Xray).
     /// Смотрим на видимость окна, а не на фокус: окно часто держат рядом с другим приложением и следят за графиком.
@@ -206,16 +120,16 @@ final class PanelSession {
             while !Task.isCancelled {
                 guard let pause = await self?.pollOnce(tick: tick) else { return }
                 tick += 1
-                try? await Task.sleep(nanoseconds: pause)
+                try? await Task.sleep(for: pause)
             }
         }
     }
 
-    private func pollOnce(tick: Int) async -> UInt64 {
+    private func pollOnce(tick: Int) async -> Duration {
         let seconds = Self.pollInterval(screenOpen: isForeground, windowVisible: Self.windowVisible)
         await refreshStatus()
         if seconds == 2 ? tick % 5 == 4 : tick % 2 == 1 { await refreshData(silent: true) }
-        return UInt64(seconds) * 1_000_000_000
+        return .seconds(seconds)
     }
 
     func restartPollingIfRunning() {
@@ -253,14 +167,13 @@ final class PanelSession {
     }
 
     func refreshStatus() async {
-        let method = serverPrefix == "server/" ? "POST" : "GET"
         do {
-            let j = try await api.call(method, serverPrefix + "status")
+            let j = try await api.call(.get, "panel/api/server/status")
             var s = ServerStatus(j)
             if let want = xrayExpectation {
-                if s.xrayRunning == want { xrayExpectation = nil } else { s.xrayState = want ? "running" : "stop" }
+                if s.xrayRunning == want { xrayExpectation = nil } else { s.xrayState = want ? .running : .stopped }
             }
-            if xrayExpectation == nil, let old = status, !old.xrayState.isEmpty, old.xrayRunning != s.xrayRunning {
+            if xrayExpectation == nil, let old = status, old.xrayState != .unknown, old.xrayRunning != s.xrayRunning {
                 let why = s.xrayError
                 log(
                     s.xrayRunning ? .success : .error,
@@ -270,7 +183,7 @@ final class PanelSession {
             }
             status = s
             sampleId += 1
-            history.append(NetSample(id: sampleId, date: Date(), up: s.netUp, down: s.netDown))
+            history.append(NetSample(id: sampleId, up: s.netUp, down: s.netDown))
             if history.count > 90 { history.removeFirst(history.count - 90) }
         } catch PanelAPI.Failure.unauthorized {
             handleExpired()
@@ -279,17 +192,11 @@ final class PanelSession {
 
     func refreshData(silent: Bool) async {
         do {
-            let list = try await api.call("GET", "panel/api/inbounds/list").array.map(Inbound.init)
+            let list = try await api.call(.get, "panel/api/inbounds/list").array.map(Inbound.init)
             inbounds = list
-            if isV3 {
-                clients = try await api.call("GET", "panel/api/clients/list").array.map(PanelClient.fromV3)
-                if let o = try? await api.call("POST", "panel/api/clients/onlines") { onlines = Set(o.array.map(\.str)) }
-                if let lo = try? await api.call("POST", "panel/api/clients/lastOnline") { lastOnline = Self.parseLastOnline(lo) }
-            } else {
-                clients = PanelClient.fromInbounds(list)
-                if let o = try? await api.call("POST", "panel/api/inbounds/onlines") { onlines = Set(o.array.map(\.str)) }
-                if let lo = try? await api.call("POST", "panel/api/inbounds/lastOnline") { lastOnline = Self.parseLastOnline(lo) }
-            }
+            clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.init)
+            if let o = try? await api.call(.post, "panel/api/clients/onlines") { onlines = Set(o.array.map(\.str)) }
+            if let lo = try? await api.call(.post, "panel/api/clients/lastOnline") { lastOnline = Self.parseLastOnline(lo) }
             loadedData = true
         } catch PanelAPI.Failure.unauthorized {
             handleExpired()
@@ -319,7 +226,7 @@ final class PanelSession {
         let t = Toast(text: text, isError: error)
         toast = t
         Task {
-            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            try? await Task.sleep(for: .milliseconds(2600))
             if toast == t { toast = nil }
         }
     }
@@ -327,8 +234,7 @@ final class PanelSession {
     func show(_ error: Error) { show(error.localizedDescription, error: true) }
 
     @discardableResult
-    /// key — действие, которое нельзя запустить повторно, пока оно идёт (кнопка блокируется по isBusy)
-    func perform(_ done: String, key: String? = nil, reload: Bool = true, _ op: () async throws -> Void) async -> Bool {
+    func perform(_ done: String, key: BusyKey? = nil, reload: Bool = true, _ op: () async throws -> Void) async -> Bool {
         if let key {
             guard !busy.contains(key) else { return false }
             busy.insert(key)
@@ -347,9 +253,9 @@ final class PanelSession {
         }
     }
 
-    func isBusy(_ key: String) -> Bool { busy.contains(key) }
+    func isBusy(_ key: BusyKey) -> Bool { busy.contains(key) }
 
-    func restoreXrayState(_ state: String?) {
+    func restoreXrayState(_ state: XrayState?) {
         if let state { status?.xrayState = state }
     }
 
@@ -364,7 +270,7 @@ final class PanelSession {
     /// Пока сервер не подтвердил новое состояние Xray, кэш статуса 3x-ui (обновляется раз в 2 с) его не перезаписывает
     func expectXray(running: Bool?) {
         xrayExpectation = running
-        if let running, status != nil { status?.xrayState = running ? "running" : "stop" }
+        if let running, status != nil { status?.xrayState = running ? .running : .stopped }
     }
 
 }

@@ -1,6 +1,7 @@
 import Foundation
 import WebKit
 
+/// Встроенная веб-панель сессии: WKWebView, cookie входа, открытие нужного раздела
 @MainActor
 final class WebPanelController: SessionAttachment {
     let webView: WKWebView
@@ -59,18 +60,12 @@ final class WebPanelController: SessionAttachment {
         }
     }
 
-    /// 2.x (Vue): метод страницы openAddInbound; 3.x (React): основная кнопка с плюсом в шапке списка.
-    /// Страница дорисовывается после загрузки, поэтому ждём кнопку до 15 с.
+    /// Основная кнопка с плюсом в шапке списка инбаундов. Страница дорисовывается после загрузки — ждём кнопку до 15 с.
     static let openAddInboundJS = """
         (function () {
           var n = 0;
           var t = setInterval(function () {
             n++;
-            try {
-              if (typeof app !== 'undefined' && app && typeof app.openAddInbound === 'function') {
-                app.openAddInbound(); clearInterval(t); return;
-              }
-            } catch (e) {}
             var b = Array.prototype.find.call(document.querySelectorAll('button.ant-btn-primary'),
               function (x) { return x.querySelector('.anticon-plus'); });
             if (b) { b.click(); clearInterval(t); } else if (n > 60) { clearInterval(t); }

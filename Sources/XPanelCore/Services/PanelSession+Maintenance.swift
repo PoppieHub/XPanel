@@ -4,10 +4,37 @@ enum ServiceState: Equatable {
     case running, restarting, updating, stopped
 }
 
-enum RemoteCommand {
+enum RemoteCommand: Equatable {
     case startPanel, stopPanel
-    /// Только фиксированные строки: в удалённый шелл не попадает ничего из ввода
-    var line: String { self == .startPanel ? "x-ui start" : "x-ui stop" }
+    /// Файл подписки: см. `downloadConfig`
+    case fetch(RemoteURL)
+
+    /// В удалённый шелл попадают только фиксированные строки и адрес, уже проверенный `RemoteURL`
+    var line: String {
+        switch self {
+        case .startPanel: "x-ui start"
+        case .stopPanel: "x-ui stop"
+        case .fetch(let url): "curl -fsS --max-time 20 --max-filesize 10000000 --proto =http,https -- '\(url.value)'"
+        }
+    }
+
+    /// Файл идёт в stdout отдельно от сообщений ssh и curl
+    var separatesErrors: Bool {
+        if case .fetch = self { true } else { false }
+    }
+}
+
+/// Адрес для удалённой команды: только http(s) и символы, которые шелл не толкует внутри одинарных кавычек
+struct RemoteURL: Equatable {
+    let value: String
+
+    init?(_ url: URL) {
+        let s = url.absoluteString
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false,
+            s.range(of: "^[A-Za-z0-9:/._~%?=&+\\[\\]-]+$", options: .regularExpression) != nil
+        else { return nil }
+        value = s
+    }
 }
 
 struct PanelUpdateInfo: Equatable {
@@ -17,38 +44,36 @@ struct PanelUpdateInfo: Equatable {
 }
 
 extension PanelSession {
-    nonisolated(unsafe) static var serviceWaitInterval: UInt64 = 2_000_000_000
-    nonisolated(unsafe) static var serviceWaitAttempts = 45
+    static var serviceWaitInterval: Duration = .seconds(2)
+    static var serviceWaitAttempts = 45
     /// Обновление ставит пакеты и качает релиз — до 6 минут
-    nonisolated(unsafe) static var updateWaitAttempts = 180
-
-    private var serverMethod: String { serverPrefix == "server/" ? "POST" : "GET" }
+    static var updateWaitAttempts = 180
 
     func xrayVersions() async throws -> [String] {
-        try await api.call(serverMethod, serverPrefix + "getXrayVersion").array.compactMap(\.string)
+        try await api.call(.get, "panel/api/server/getXrayVersion").array.compactMap(\.string)
     }
 
     func installXray(_ version: String) async {
         guard version.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil else { return }
-        let ok = await perform(L("service.xray.installed \(version)"), key: "xray", reload: false) {
-            try await api.call("POST", serverPrefix + "installXray/\(version)")
+        let ok = await perform(L("service.xray.installed \(version)"), key: .xray, reload: false) {
+            try await api.call(.post, "panel/api/server/installXray/\(version)")
         }
         if ok { await refreshStatus() }
     }
 
-    /// nil — панель не умеет проверять обновления (2.x) или GitHub недоступен с сервера
+    /// nil — GitHub недоступен с сервера
     func panelUpdateInfo() async -> PanelUpdateInfo? {
         if let previewUpdate { return previewUpdate }
-        guard isV3, let j = try? await api.call("GET", "panel/api/server/getPanelUpdateInfo") else { return nil }
+        guard let j = try? await api.call(.get, "panel/api/server/getPanelUpdateInfo") else { return nil }
         return PanelUpdateInfo(current: j["currentVersion"].str, latest: j["latestVersion"].str, available: j["updateAvailable"].bool)
     }
 
     func updatePanel() async {
-        guard begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         let runId: String
         do {
-            runId = try await api.call("POST", "panel/api/server/updatePanel")["runId"].str
+            runId = try await api.call(.post, "panel/api/server/updatePanel")["runId"].str
         } catch {
             fail(L("service.panel.updateNotStarted \(error.localizedDescription)"))
             return
@@ -57,8 +82,8 @@ extension PanelSession {
         stopPolling()
         service = .updating
         for _ in 0..<Self.updateWaitAttempts {
-            try? await Task.sleep(nanoseconds: Self.serviceWaitInterval)
-            guard let j = try? await api.call("GET", "panel/api/server/getUpdateStatus"), j["runId"].str == runId else { continue }
+            try? await Task.sleep(for: Self.serviceWaitInterval)
+            guard let j = try? await api.call(.get, "panel/api/server/getUpdateStatus"), j["runId"].str == runId else { continue }
             switch j["state"].str {
             case "success":
                 await resume()
@@ -78,17 +103,17 @@ extension PanelSession {
 
     /// Панель уходит на перезапуск через 3 с после ответа
     func restartPanel() async {
-        guard begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         do {
-            try await api.call("POST", isV3 ? "panel/api/setting/restartPanel" : "panel/setting/restartPanel")
+            try await api.call(.post, "panel/api/setting/restartPanel")
         } catch {
             fail(L("service.panel.restartFailed \(error.localizedDescription)"))
             return
         }
         stopPolling()
         service = .restarting
-        try? await Task.sleep(nanoseconds: Self.serviceWaitInterval * 2)
+        try? await Task.sleep(for: Self.serviceWaitInterval * 2)
         if await waitForPanel() {
             await resume()
             done(L("service.panel.restarted"))
@@ -99,20 +124,20 @@ extension PanelSession {
     }
 
     func stopService() async {
-        guard let remote, begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard let remote, begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         let r = await remote(.stopPanel)
         guard r.code == 0 else { fail(Self.remoteError(r)); return }
         stopPolling()
         service = .stopped
-        restoreXrayState("stop")
+        restoreXrayState(.stopped)
         show(L("service.panel.stopped"))
         log(.warning, L("service.panel.stoppedLog"))
     }
 
     func startService() async {
-        guard let remote, begin("panel") else { return }
-        defer { busy.remove("panel") }
+        guard let remote, begin(.panel) else { return }
+        defer { busy.remove(.panel) }
         let r = await remote(.startPanel)
         guard r.code == 0 else { fail(Self.remoteError(r)); return }
         service = .restarting
@@ -140,7 +165,7 @@ extension PanelSession {
         return L("errors.remote.failed \(tail)")
     }
 
-    private func begin(_ key: String) -> Bool {
+    private func begin(_ key: BusyKey) -> Bool {
         guard !busy.contains(key) else { return false }
         busy.insert(key)
         return true
@@ -164,8 +189,8 @@ extension PanelSession {
 
     private func waitForPanel() async -> Bool {
         for _ in 0..<Self.serviceWaitAttempts {
-            if (try? await api.call(serverMethod, serverPrefix + "status")) != nil { return true }
-            try? await Task.sleep(nanoseconds: Self.serviceWaitInterval)
+            if (try? await api.call(.get, "panel/api/server/status")) != nil { return true }
+            try? await Task.sleep(for: Self.serviceWaitInterval)
         }
         return false
     }

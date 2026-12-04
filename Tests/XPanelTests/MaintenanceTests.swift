@@ -18,7 +18,7 @@ private func session(v3: Bool) async -> (PanelSession, FakePanel) {
 @MainActor
 func maintenanceTests() async {
     suite("Управление 3x-ui")
-    PanelSession.serviceWaitInterval = 2_000_000
+    PanelSession.serviceWaitInterval = .milliseconds(2)
     PanelSession.serviceWaitAttempts = 10
     PanelSession.updateWaitAttempts = 10
 
@@ -34,7 +34,7 @@ func maintenanceTests() async {
         checkEqual(off, false, "выключен — объясняем, а не пишем «записей нет»")
     }
     await test("время записи журнала — в местном времени, без ISO-хвоста") {
-        let e = XrayLogEntry(id: 0, time: "2025-01-01T12:00:00Z", email: "", from: "", to: "", inbound: "", outbound: "", blocked: false)
+        let e = XrayLogEntry(id: 0, time: "2025-01-01T12:00:00Z", email: "", from: "", to: "", outbound: "", blocked: false)
         check(!e.displayTime.contains("T") && !e.displayTime.contains("Z"), e.displayTime)
         check(e.displayTime.contains("2025") || e.displayTime.contains("01.01") || e.displayTime.contains("янв"), e.displayTime)
     }
@@ -67,14 +67,6 @@ func maintenanceTests() async {
         e.inboundsChanged(ses)
         checkEqual(e.d.flow, "", "у существующего клиента flow меняет только пользователь")
     }
-    await test("удаление инбаунда: в 2.x предупреждаем, что удалятся и клиенты") {
-        let (v3, _) = await session(v3: true)
-        checkEqual(v3.inboundDeleteWarning, "Инбаунд и статистика его клиентов удалятся с сервера. Отменить это нельзя.")
-        v3.shutdown()
-        let (v2, _) = await session(v3: false)
-        checkEqual(v2.inboundDeleteWarning, "Инбаунд и все его клиенты удалятся с сервера. Отменить это нельзя.")
-        v2.shutdown()
-    }
     await test("версии Xray: список с сервера и установка выбранной") {
         let (ses, fake) = await session(v3: true)
         defer { ses.shutdown() }
@@ -82,19 +74,9 @@ func maintenanceTests() async {
         checkEqual(versions, ["v26.3.27", "v25.10.31"])
         await ses.installXray("v25.10.31")
         checkEqual(fake.installedXray, "v25.10.31")
-        check(!ses.isBusy("xray"))
+        check(!ses.isBusy(.xray))
         await ses.installXray("v1; rm -rf /")
         checkEqual(fake.installedXray, "v25.10.31", "версия с посторонними символами не уходит в запрос")
-    }
-    await test("в 2.x версии Xray — через server/ методом POST") {
-        let (ses, fake) = await session(v3: false)
-        defer { ses.shutdown() }
-        let versions = try await ses.xrayVersions()
-        checkEqual(versions, ["v26.3.27", "v25.10.31"])
-        await ses.installXray("v26.3.27")
-        checkEqual(fake.installedXray, "v26.3.27")
-        let info = await ses.panelUpdateInfo()
-        check(info == nil, "проверки обновлений в 2.x нет")
     }
     await test("обновление панели: ждём итог по runId, затем снова опрашиваем") {
         let (ses, _) = await session(v3: true)
@@ -105,7 +87,7 @@ func maintenanceTests() async {
         checkEqual(ses.service, .running)
         checkEqual(ses.toast?.text, "3x-ui обновлена")
         check(MockURL.requests("panel/api/server/getUpdateStatus").count >= 2, "статус обновления перечитан, пока шло")
-        check(!ses.isBusy("panel"))
+        check(!ses.isBusy(.panel))
     }
     await test("обновление не удалось — понятная ошибка") {
         let (ses, fake) = await session(v3: true)
@@ -140,5 +122,27 @@ func maintenanceTests() async {
         await ses.stopService()
         checkEqual(ses.service, .running, "не остановилась — состояние прежнее")
         check(ses.toast?.text.contains("root") == true, ses.toast?.text ?? "")
+    }
+    await test("файл подписки качает сервер по SSH: http-адрес не упирается в ATS и закрытый порт") {
+        let (ses, _) = await session(v3: true)
+        defer { ses.shutdown() }
+        var sent: [String] = []
+        ses.remote = { c in
+            sent.append(c.line); return ProcResult(code: 0, out: "{\"outbounds\":[]}")
+        }
+        let data = try await ses.downloadConfig(URL(string: "http://vpn.example.com:2096/json/abc123")!)
+        checkEqual(String(decoding: data, as: UTF8.self), "{\"outbounds\":[]}")
+        checkEqual(sent.count, 1)
+        check(sent.first?.hasPrefix("curl ") == true, sent.first ?? "")
+        check(sent.first?.hasSuffix("-- 'http://vpn.example.com:2096/json/abc123'") == true, sent.first ?? "")
+
+        ses.remote = { _ in ProcResult(code: 22, out: "", err: "curl: (22) The requested URL returned error: 404") }
+        await checkThrows({ _ = try await ses.downloadConfig(URL(string: "http://vpn.example.com/json/x")!) }) {
+            ($0 as? PanelSession.DownloadError) == .refused
+        }
+        ses.remote = { _ in ProcResult(code: 7, out: "") }
+        await checkThrows({ _ = try await ses.downloadConfig(URL(string: "http://vpn.example.com/json/x")!) }) {
+            ($0 as? PanelSession.DownloadError) == .unreachable
+        }
     }
 }

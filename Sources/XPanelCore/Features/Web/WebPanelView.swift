@@ -9,7 +9,7 @@ struct WebViewHost: NSViewRepresentable {
 }
 
 struct WebPanelView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     private var web: WebPanelController { WebPanelController.of(session) }
 

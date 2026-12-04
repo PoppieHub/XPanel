@@ -1,8 +1,10 @@
 import Foundation
 import SwiftUI
 
+/// Маршрут окна (сервер, настройки, добавление сервера) и открытая боковая панель
 @MainActor
-final class UIState: ObservableObject {
+@Observable
+final class UIState {
     enum Route: Equatable {
         case panel(UUID)
         case serverSettings(UUID)
@@ -19,7 +21,7 @@ final class UIState: ObservableObject {
         }
     }
 
-    @Published var route: Route? {
+    var route: Route? {
         didSet {
             if let id = route?.serverID {
                 lastServer = id
@@ -27,7 +29,7 @@ final class UIState: ObservableObject {
             }
         }
     }
-    private(set) var lastServer: UUID?
+    @ObservationIgnored private(set) var lastServer: UUID?
 
     init() {
         lastServer = UserDefaults.standard.string(forKey: "selection").flatMap(UUID.init)
@@ -44,22 +46,22 @@ final class UIState: ObservableObject {
 
 struct RootView: View {
     let updates: AppUpdates
-    @EnvironmentObject var store: ServerStore
-    @EnvironmentObject var tunnels: TunnelManager
-    @EnvironmentObject var theme: ThemeStore
-    @EnvironmentObject var ui: UIState
-    @StateObject private var layout = Box(false)
+    @Environment(ServerStore.self) var store
+    @Environment(TunnelManager.self) var tunnels
+    @Environment(ThemeStore.self) var theme
+    @Environment(UIState.self) var ui
+    @State private var layout = false
 
     /// Левая панель сворачивается без анимации: это происходит во время перетаскивания края окна, анимация даёт рывки.
     /// Контент заходит под полосу заголовка окна: кнопки окна стоят над боковой панелью, справа полоса пустая.
     var body: some View {
-        let compact = layout.value
+        let compact = layout
         HStack(spacing: 0) {
             Sidebar(compact: compact, updateAvailable: updates.updateAvailable)
                 .frame(width: compact ? 72 : 252)
             Rectangle().fill(theme.current.line).frame(width: 1).ignoresSafeArea()
             ZStack {
-                theme.current.canvas.ignoresSafeArea()
+                theme.current.canvas.overlay { WindowDragArea() }.ignoresSafeArea()
                 detail.ignoresSafeArea(.container, edges: .top)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,7 +69,7 @@ struct RootView: View {
         .onGeometryChange(for: Bool.self) {
             $0.size.width < 940
         } action: {
-            if layout.value != $0 { layout.value = $0 }
+            if layout != $0 { layout = $0 }
         }
         .onAppear {
             if ui.route == nil { ui.back(store) }
@@ -150,7 +152,7 @@ struct RootView: View {
 }
 
 struct Welcome: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var onAdd: () -> Void
     var body: some View {
         ViewThatFits {
@@ -171,10 +173,10 @@ struct Welcome: View {
     private var text: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("welcome.title")
-                .font(Typo.rounded(30, .bold))
+                .font(Typo.hero)
                 .foregroundStyle(theme.current.ink)
             Text("welcome.text")
-                .font(.system(size: 14))
+                .font(Typo.lead)
                 .foregroundStyle(theme.current.muted)
                 .frame(maxWidth: 360, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)

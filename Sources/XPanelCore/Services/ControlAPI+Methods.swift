@@ -21,7 +21,7 @@ extension ControlAPI {
         try checkName(s)
         try checkKeyPath(s.keyPath)
         store.upsert(s)
-        note(s, "add_server")
+        note(s, .addServer)
         var info = serverInfo(s)
         if s.authMethod == .password { info["next"] = "Ask the user to enter the SSH password in XPanel server settings" }
         return info
@@ -62,7 +62,7 @@ extension ControlAPI {
     func connect(_ p: JSON) async throws -> Any {
         let s = try server(p)
         let t = tunnels.tunnel(for: s)
-        note(s, "connect_server")
+        note(s, .connectServer)
         t.start()
         let deadline = Date().addingTimeInterval(connectTimeout)
         while Date() < deadline {
@@ -70,12 +70,12 @@ extension ControlAPI {
             case .failed, .needsTrust, .idle: return serverInfo(s)
             case .connected:
                 switch t.panel?.phase {
-                case .ready, .needsCredentials, .needsOTP, .failed: return serverInfo(s)
+                case .ready, .needsCredentials, .needsOTP, .failed, .outdated: return serverInfo(s)
                 default: break
                 }
             default: break
             }
-            try await Task.sleep(nanoseconds: 200_000_000)
+            try await Task.sleep(for: .milliseconds(200))
         }
         return serverInfo(s)
     }
@@ -114,7 +114,7 @@ extension ControlAPI {
             if let days = c.delayedDays {
                 d["expires"] = ["days_after_first_use": days]
             } else if let date = c.expiryDate {
-                d["expires"] = ISO8601DateFormatter().string(from: date)
+                d["expires"] = date.formatted(.iso8601)
             }
             return d
         }
@@ -146,7 +146,7 @@ extension ControlAPI {
             }
             if !seen.insert(n).inserted { throw Failure("invalid", "\(n): listed twice") }
         }
-        note(s, "issue_access")
+        note(s, .issueAccess)
         let before = ses.toast?.id
         let out = await ses.issue(t.request(people: people))
         if out.isEmpty { try failIfErrorToast(ses, since: before) }
@@ -192,7 +192,7 @@ extension ControlAPI {
         let before = ses.toast?.id
         if !p["tariff"].isNull {
             let t = try tariff(s, ses, p)
-            note(s, "renew_client")
+            note(s, .renewClient)
             ok = await ses.applyTariff(t, to: c)
         } else {
             let days = p["days"].int, gb = p["add_gb"].double, unlimited = p["unlimited"].bool, reset = p["reset_traffic"].bool
@@ -202,7 +202,7 @@ extension ControlAPI {
             guard days > 0 || gb > 0 || unlimited || reset else {
                 throw Failure("bad_request", "Nothing to change: pass tariff, days, add_gb, unlimited or reset_traffic")
             }
-            note(s, "renew_client")
+            note(s, .renewClient)
             ok = await ses.renew(c, days: days, addGB: gb, unlimited: unlimited, resetTraffic: reset)
         }
         guard ok else { throw Failure("failed", errorText(ses, since: before, "Renewal failed")) }
@@ -214,10 +214,10 @@ extension ControlAPI {
         let ses = try session(s)
         let c = try client(ses, p)
         let on = p["enabled"].bool
-        guard !ses.isBusy("client:\(c.email)") else {
+        guard !ses.isBusy(.client(c.email)) else {
             throw Failure("busy", "Another change to this client is in progress. Try again in a moment")
         }
-        note(s, "set_client_enabled")
+        note(s, .setClientEnabled)
         let before = ses.toast?.id
         guard await ses.setClient(c, enabled: on) else {
             throw Failure("failed", errorText(ses, since: before, "The panel did not apply the change"))
@@ -234,7 +234,7 @@ extension ControlAPI {
             L("clients.delete.confirmTitle \(c.email)"),
             L("clients.delete.confirmMessage") + "\n\n" + L("control.confirm.source"), L("common.delete"))
         guard asked else { throw Failure("declined", "The user declined in the XPanel window") }
-        note(s, "delete_client")
+        note(s, .deleteClient)
         let before = ses.toast?.id
         guard await ses.delete(c) else { throw Failure("failed", errorText(ses, since: before, "The panel did not delete the client")) }
         if ses.clients.contains(where: { $0.email == c.email }) {
@@ -251,7 +251,7 @@ extension ControlAPI {
                 L("xray.stop.confirmTitle"), L("xray.stop.confirmMessage") + "\n\n" + L("control.confirm.source"), L("common.stop"))
             guard asked else { throw Failure("declined", "The user declined in the XPanel window") }
         }
-        note(s, stop ? "stop_xray" : "restart_xray")
+        note(s, stop ? .stopXray : .restartXray)
         let before = ses.toast?.id
         if stop { await ses.stopXray() } else { await ses.restartXray() }
         try failIfErrorToast(ses, since: before)

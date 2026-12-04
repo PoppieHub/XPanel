@@ -1,23 +1,25 @@
 import Foundation
 import SwiftUI
 
-final class LogsModel: ObservableObject {
+@MainActor
+@Observable
+final class LogsModel {
     enum Kind: String, CaseIterable, Identifiable { case xray, panel; var id: String { rawValue } }
-    @Published var kind: Kind = .xray
-    @Published var xray: [XrayLogEntry] = []
-    @Published var panel: [String] = []
-    @Published var error: String?
-    @Published var loading = false
+    var kind: Kind = .xray
+    var xray: [XrayLogEntry] = []
+    var panel: [String] = []
+    var error: String?
+    var loading = false
     /// Xray не пишет access-лог — журнал подключений пуст не потому, что никто не подключался
-    @Published var accessOff = false
-    @Published var filter = ""
-    @Published var width: CGFloat = 1000
+    var accessOff = false
+    var filter = ""
+    var width: CGFloat = 1000
 }
 
 struct LogsView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
-    @StateObject private var m = LogsModel()
+    @State private var m = LogsModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -41,56 +43,9 @@ struct LogsView: View {
                     accessOffCard.padding(.horizontal, Space.page).padding(.bottom, Space.page)
                 }
             } else if m.kind == .xray {
-                TableCard {
-                    HStack(spacing: 14) {
-                        Text("logs.column.time").frame(width: 150, alignment: .leading)
-                        Text("logs.column.client").frame(width: 120, alignment: .leading)
-                        if m.width > 820 { Text("logs.column.from").frame(width: 160, alignment: .leading) }
-                        Text("logs.column.to").frame(maxWidth: .infinity, alignment: .leading)
-                        if m.width > 680 { Text("logs.column.outbound").frame(width: 80, alignment: .leading) }
-                    }
-                } rows: {
-                    ForEach(filteredXray) { e in
-                        HStack(spacing: 14) {
-                            Text(e.displayTime).frame(width: 150, alignment: .leading).foregroundStyle(theme.current.muted)
-                            Text(e.email).frame(width: 120, alignment: .leading).foregroundStyle(theme.current.ink)
-                            if m.width > 820 {
-                                Text(e.from).frame(width: 160, alignment: .leading).foregroundStyle(theme.current.muted)
-                            }
-                            Text(e.to).frame(maxWidth: .infinity, alignment: .leading)
-                                .foregroundStyle(e.blocked ? Tone.danger : theme.current.ink)
-                            if m.width > 680 {
-                                Text(e.outbound).frame(width: 80, alignment: .leading).foregroundStyle(theme.current.muted)
-                            }
-                        }
-                        .font(Typo.monoSmall)
-                        .lineLimit(1).truncationMode(.middle)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 18).padding(.vertical, 8)
-                    }
-                    if filteredXray.isEmpty && !m.loading {
-                        if m.filter.isEmpty {
-                            EmptyState(icon: "text.alignleft", title: L("logs.empty.title"), message: L("logs.empty.message"))
-                        } else {
-                            EmptyState(icon: "magnifyingglass", title: L("logs.noMatches"))
-                        }
-                    }
-                }
-                .padding(.horizontal, Space.page).padding(.bottom, Space.page)
+                connectionsTable(filteredXray)
             } else {
-                DSScroll {
-                    ListCard {
-                        LazyVStack(alignment: .leading, spacing: 4) {
-                            ForEach(Array(filteredPanel.enumerated()), id: \.offset) { _, l in
-                                Text(l).font(Typo.monoSmall)
-                                    .foregroundStyle(l.contains("ERROR") ? Tone.danger : theme.current.ink)
-                                    .textSelection(.enabled)
-                            }
-                        }
-                        .padding(18)
-                    }
-                    .padding(.horizontal, Space.page).padding(.bottom, Space.page)
-                }
+                panelLog
             }
         }
         .task(id: m.kind) { await load() }
@@ -98,6 +53,64 @@ struct LogsView: View {
             $0.size.width
         } action: {
             m.width = $0
+        }
+    }
+
+    /// Второстепенные колонки (откуда, исходящий) скрываются на узком окне, основные не обрезаются
+    private func connectionsTable(_ rows: [XrayLogEntry]) -> some View {
+        TableCard {
+            HStack(spacing: 14) {
+                Text("logs.column.time").frame(width: 150, alignment: .leading)
+                Text("logs.column.client").frame(width: 120, alignment: .leading)
+                if m.width > 820 { Text("logs.column.from").frame(width: 160, alignment: .leading) }
+                Text("logs.column.to").frame(maxWidth: .infinity, alignment: .leading)
+                if m.width > 680 { Text("logs.column.outbound").frame(width: 80, alignment: .leading) }
+            }
+        } rows: {
+            ForEach(rows) { connectionRow($0) }
+            if rows.isEmpty && !m.loading {
+                if m.filter.isEmpty {
+                    EmptyState(icon: "text.alignleft", title: L("logs.empty.title"), message: L("logs.empty.message"))
+                } else {
+                    EmptyState(icon: "magnifyingglass", title: L("logs.noMatches"))
+                }
+            }
+        }
+        .padding(.horizontal, Space.page).padding(.bottom, Space.page)
+    }
+
+    private func connectionRow(_ e: XrayLogEntry) -> some View {
+        HStack(spacing: 14) {
+            Text(e.displayTime).frame(width: 150, alignment: .leading).foregroundStyle(theme.current.muted)
+            Text(e.email).frame(width: 120, alignment: .leading).foregroundStyle(theme.current.ink)
+            if m.width > 820 {
+                Text(e.from).frame(width: 160, alignment: .leading).foregroundStyle(theme.current.muted)
+            }
+            Text(e.to).frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(e.blocked ? Tone.danger : theme.current.ink)
+            if m.width > 680 {
+                Text(e.outbound).frame(width: 80, alignment: .leading).foregroundStyle(theme.current.muted)
+            }
+        }
+        .font(Typo.monoSmall)
+        .lineLimit(1).truncationMode(.middle)
+        .textSelection(.enabled)
+        .padding(.horizontal, 18).padding(.vertical, 8)
+    }
+
+    private var panelLog: some View {
+        DSScroll {
+            ListCard {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(filteredPanel.enumerated()), id: \.offset) { _, l in
+                        Text(l).font(Typo.monoSmall)
+                            .foregroundStyle(l.contains("ERROR") ? Tone.danger : theme.current.ink)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(18)
+            }
+            .padding(.horizontal, Space.page).padding(.bottom, Space.page)
         }
     }
 

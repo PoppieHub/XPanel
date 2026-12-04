@@ -1,5 +1,6 @@
 import Foundation
 
+/// Черновик инбаунда для копии и правки JSON
 struct InboundDraft: Equatable {
     var remark = ""
     var port = 443
@@ -63,7 +64,7 @@ enum InboundBuilder {
 
     /// Ошибка, при которой отправлять нельзя. Совпадение порта — не ошибка:
     /// TCP и UDP (VLESS и Hysteria2) или инбаунды на разных нодах законно делят 443.
-    static func validate(_ d: InboundDraft, usedPorts: Set<Int> = []) -> String? {
+    static func validate(_ d: InboundDraft) -> String? {
         if d.remark.trimmingCharacters(in: .whitespaces).isEmpty { return L("errors.inbound.noName") }
         if !(1...65535).contains(d.port) { return L("errors.inbound.badPort") }
         for (field, ok) in [

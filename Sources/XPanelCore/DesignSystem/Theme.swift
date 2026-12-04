@@ -60,19 +60,20 @@ struct AppTheme: Identifiable, Equatable {
 }
 
 @MainActor
-final class ThemeStore: ObservableObject {
+@Observable
+final class ThemeStore {
     /// Выбор сохраняется, кроме демо: оно не трогает настоящие настройки
-    @Published var current: AppTheme {
+    var current: AppTheme {
         didSet {
             if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == nil { UserDefaults.standard.set(current.id, forKey: "theme") }
             apply()
             onChange?()
         }
     }
-    @Published var requireUnlock: Bool {
+    var requireUnlock: Bool {
         didSet { UserDefaults.standard.set(requireUnlock, forKey: "requireUnlock") }
     }
-    var onChange: (() -> Void)?
+    @ObservationIgnored var onChange: (() -> Void)?
 
     init() {
         let d = UserDefaults.standard

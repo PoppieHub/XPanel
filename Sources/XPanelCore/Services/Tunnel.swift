@@ -1,8 +1,10 @@
-import Combine
 import Foundation
+import Observation
 
+/// SSH-туннель к одному серверу: проверка ключа хоста, запуск ssh, переподключение, создание `PanelSession`
 @MainActor
-final class Tunnel: ObservableObject {
+@Observable
+final class Tunnel {
     enum State: Equatable {
         case idle
         case verifying
@@ -14,28 +16,28 @@ final class Tunnel: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var state: State = .idle {
+    private(set) var state: State = .idle {
         didSet { if state != oldValue { onStateChange?() } }
     }
-    @Published private(set) var panel: PanelSession?
-    @Published var panelExposed = false
+    private(set) var panel: PanelSession?
+    var panelExposed = false
     let server: Server
-    var onPanelUserSaved: ((String) -> Void)?
-    var onPanelPathDetected: ((String) -> Void)?
-    var onStateChange: (() -> Void)?
+    @ObservationIgnored var onPanelUserSaved: ((String) -> Void)?
+    @ObservationIgnored var onPanelPathDetected: ((String) -> Void)?
+    @ObservationIgnored var onStateChange: (() -> Void)?
 
     /// Пользователь хочет держать туннель открытым (нажал «Подключить» и не нажимал «Отключить»)
-    private(set) var wanted = false
+    @ObservationIgnored private(set) var wanted = false
     /// Повторять имеет смысл, только если с этими настройками уже удавалось подключиться
-    private var everConnected = false
-    private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var everConnected = false
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
     /// Номер попытки переподключения; пока он больше нуля, проверка ключа и запуск ssh — части переподключения
-    @Published private(set) var retryAttempt = 0
+    private(set) var retryAttempt = 0
 
-    private var process: Process?
-    private var stderrLog = ""
-    private var stopping = false
-    private var resolved: ResolvedHost?
+    @ObservationIgnored private var process: Process?
+    @ObservationIgnored private var stderrLog = ""
+    @ObservationIgnored private var stopping = false
+    @ObservationIgnored private var resolved: ResolvedHost?
 
     init(server: Server) { self.server = server }
 
@@ -99,7 +101,7 @@ final class Tunnel: ObservableObject {
         state = .reconnecting
         retryTask?.cancel()
         retryTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(Reconnect.delay(attempt: attempt) * 1_000_000_000))
+            try? await Task.sleep(for: .seconds(Reconnect.delay(attempt: attempt)))
             guard !Task.isCancelled, let self, self.wanted, case .reconnecting = self.state else { return }
             self.begin()
         }
@@ -151,28 +153,12 @@ final class Tunnel: ObservableObject {
 
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        let args = Self.sshArguments(for: server)
-        var env = ProcessInfo.processInfo.environment
-        for k in ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"] { env.removeValue(forKey: k) }
-
-        switch server.authMethod {
-        case .key:
-            break
-        case .password:
-            guard let pass = Secrets.get(account: server.sshSecretAccount), !pass.isEmpty,
-                let exe = Bundle.main.executablePath, let fifo = AskpassChannel.make(secret: pass)
-            else {
-                fail(L("ssh.noPassword"), transient: false)
-                return
-            }
-            env["SSH_ASKPASS"] = exe
-            env["SSH_ASKPASS_REQUIRE"] = "force"
-            env["XPANEL_ASKPASS_FIFO"] = fifo
-            env["DISPLAY"] = env["DISPLAY"] ?? ":0"
+        guard let auth = authEnvironment() else {
+            fail(L("ssh.noPassword"), transient: false)
+            return
         }
-
-        p.arguments = args
-        p.environment = env
+        p.arguments = Self.sshArguments(for: server)
+        p.environment = AskpassChannel.processEnvironment(adding: auth)
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
         let errPipe = Pipe()
@@ -199,70 +185,12 @@ final class Tunnel: ObservableObject {
         waitForPort(p)
     }
 
-    /// Без шелла; цель после «--», чтобы хост не мог стать опцией ssh.
-    static func sshArguments(for server: Server) -> [String] {
-        ["-N", "-T", "-L", "127.0.0.1:\(server.localPort):127.0.0.1:\(server.panelPort)", "-o", "ExitOnForwardFailure=yes"]
-            + commonOptions(server) + ["--", server.sshTarget]
-    }
-
-    /// Одна фиксированная команда на сервере (остановка/запуск 3x-ui): без проброса портов
-    static func execArguments(for server: Server, command: RemoteCommand) -> [String] {
-        ["-T"] + commonOptions(server) + ["--", server.sshTarget, command.line]
-    }
-
-    private static func commonOptions(_ server: Server) -> [String] {
-        var args =
-            [
-                "-o", "ServerAliveInterval=20",
-                "-o", "ServerAliveCountMax=3",
-                "-o", "ConnectTimeout=15",
-                "-o", "StrictHostKeyChecking=yes",
-                "-o", "ControlMaster=no",
-                "-o", "ControlPath=none",
-                "-o", "ForwardAgent=no",
-                "-o", "ForwardX11=no",
-                "-o", "PermitLocalCommand=no",
-                "-o", "GatewayPorts=no",
-            ] + HostKeys.baseArgs(server)
-        switch server.authMethod {
-        case .key:
-            args += ["-o", "BatchMode=yes"]
-            let key = server.keyPath.trimmingCharacters(in: .whitespaces)
-            if !key.isEmpty {
-                args += ["-i", (key as NSString).expandingTildeInPath, "-o", "IdentitiesOnly=yes"]
-            }
-        case .password:
-            args += [
-                "-o", "PreferredAuthentications=password,keyboard-interactive",
-                "-o", "PubkeyAuthentication=no",
-                "-o", "NumberOfPasswordPrompts=1",
-            ]
-        }
-        return args
-    }
-
-    func runRemote(_ command: RemoteCommand) async -> ProcResult {
-        var env: [String: String] = [:]
-        if server.authMethod == .password {
-            guard let pass = Secrets.get(account: server.sshSecretAccount), !pass.isEmpty,
-                let exe = Bundle.main.executablePath, let fifo = AskpassChannel.make(secret: pass)
-            else {
-                return ProcResult(code: -1, out: L("ssh.noPassword"))
-            }
-            env = [
-                "SSH_ASKPASS": exe, "SSH_ASKPASS_REQUIRE": "force", "XPANEL_ASKPASS_FIFO": fifo,
-                "DISPLAY": ProcessInfo.processInfo.environment["DISPLAY"] ?? ":0",
-            ]
-        }
-        return await runTool("/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: 60, env: env)
-    }
-
     private func waitForPort(_ p: Process) {
         let port = server.localPort
         Task { @MainActor in
             for _ in 0..<200 {
                 guard self.process === p, p.isRunning, self.state == .connecting else { return }
-                let open = await Task.detached { isLocalPortOpen(port) }.value
+                let open = await isLocalPortOpenAsync(port)
                 if open {
                     self.log(.success, L("ssh.log.tunnelOpened"))
                     self.everConnected = true
@@ -272,7 +200,7 @@ final class Tunnel: ObservableObject {
                     self.openPanel()
                     return
                 }
-                try? await Task.sleep(nanoseconds: 200_000_000)
+                try? await Task.sleep(for: .milliseconds(200))
             }
             if self.state == .connecting, self.process === p {
                 let out = self.cleanLog()
@@ -310,13 +238,13 @@ final class Tunnel: ObservableObject {
         panel = nil
         if stopping { state = .idle; return }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 150_000_000)
+            try? await Task.sleep(for: .milliseconds(150))
             let out = self.cleanLog()
             let e = SSHError.explain(out)
-            let firstLine = out.split(separator: "\n").last.map(String.init) ?? ""
+            let lastLine = out.split(separator: "\n").last.map(String.init) ?? ""
             let exit = Int(code)
             let lost = L("ssh.connectionLost \(exit)")
-            self.log(.error, out.isEmpty ? lost : "\(e.title): \(firstLine)")
+            self.log(.error, out.isEmpty ? lost : "\(e.title): \(lastLine)")
             guard self.process == nil, !self.stopping else { return }
             self.fail(out.isEmpty ? lost : out, transient: SSHError.isTransient(out))
         }

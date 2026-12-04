@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 func stateSyncTests() async {
     suite("Состояние после действий")
-    PanelSession.xrayConfirmInterval = 5_000_000
+    PanelSession.xrayConfirmInterval = .milliseconds(5)
 
     await test("Xray остановлен: кнопка и статус меняются сразу, старый кэш панели их не откатывает") {
         let (ses, fake, s) = await readySession()
@@ -14,7 +14,7 @@ func stateSyncTests() async {
         check(ses.status?.xrayRunning == true)
         await ses.stopXray()
         checkEqual(ses.status?.xrayRunning, false, "после подтверждения — остановлен")
-        check(!ses.isBusy("xray"))
+        check(!ses.isBusy(.xray))
         checkEqual(MockURL.requests("panel/api/server/stopXrayService").count, 1)
         check(MockURL.requests("panel/api/server/status").count >= 3, "статус перечитан, пока сервер не подтвердил")
         let log = EventLog.shared.entries(s.id)
@@ -27,11 +27,11 @@ func stateSyncTests() async {
     await test("пока ждём подтверждения, действие занято и повтор не уходит") {
         let (ses, _, _) = await readySession()
         defer { ses.shutdown() }
-        PanelSession.xrayConfirmInterval = 30_000_000
-        defer { PanelSession.xrayConfirmInterval = 5_000_000 }
+        PanelSession.xrayConfirmInterval = .milliseconds(30)
+        defer { PanelSession.xrayConfirmInterval = .milliseconds(5) }
         let t = Task { await ses.stopXray() }
         try await Task.sleep(nanoseconds: 15_000_000)
-        check(ses.isBusy("xray"), "занято во время подтверждения")
+        check(ses.isBusy(.xray), "занято во время подтверждения")
         checkEqual(ses.status?.xrayRunning, false, "интерфейс уже показывает «остановлен»")
         await ses.stopXray()
         await t.value
@@ -40,8 +40,8 @@ func stateSyncTests() async {
     await test("перезапуск Xray: статус «перезапускается», а не «запускается»") {
         let (ses, _, _) = await readySession()
         defer { ses.shutdown() }
-        PanelSession.xrayConfirmInterval = 30_000_000
-        defer { PanelSession.xrayConfirmInterval = 5_000_000 }
+        PanelSession.xrayConfirmInterval = .milliseconds(30)
+        defer { PanelSession.xrayConfirmInterval = .milliseconds(5) }
         checkEqual(ses.xrayStateText, "работает")
         let t = Task { await ses.restartXray() }
         try await Task.sleep(nanoseconds: 15_000_000)
@@ -76,7 +76,7 @@ func stateSyncTests() async {
         await ses.setInbound(ses.inbounds[0], enabled: true)
         checkEqual(ses.inbounds[0].enable, false, "ошибка — откат")
         checkEqual(ses.toast?.text, "Порт занят")
-        check(!ses.isBusy("inbound:1"))
+        check(!ses.isBusy(.inbound(1)))
     }
     await test("переключатель клиента: откат при ошибке") {
         let (ses, _, _) = await readySession()
@@ -85,6 +85,6 @@ func stateSyncTests() async {
         MockURL.handler = { r in r.path.hasPrefix("panel/api/clients/update/") ? MockURL.fail("Нет доступа") : inner(r) }
         await ses.setClient(ses.clients[0], enabled: false)
         checkEqual(ses.clients[0].enable, true)
-        check(!ses.isBusy("client:anna"))
+        check(!ses.isBusy(.client("anna")))
     }
 }

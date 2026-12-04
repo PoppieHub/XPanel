@@ -2,22 +2,24 @@ import AppKit
 import Foundation
 import SwiftUI
 
-final class AccessCardModel: ObservableObject {
+@MainActor
+@Observable
+final class AccessCardModel {
     enum Tab: Hashable { case sub, links, file }
-    @Published var tab: Tab = .sub
-    @Published var link = 0
-    @Published var copied: String?
-    @Published var downloading = false
+    var tab: Tab = .sub
+    var link = 0
+    var copied: String?
+    var downloading = false
 }
 
 struct AccessCard: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let item: IssuedConnection
     let sub: SubscriptionSettings?
     /// В панели одного клиента имя уже в шапке; в выдаче пачкой карточки различаются по имени
     var showsName = true
-    @StateObject private var m = AccessCardModel()
+    @State private var m = AccessCardModel()
 
     private var subURL: String? { sub?.url(subId: item.subId, host: session.shareHost) }
 
@@ -59,7 +61,7 @@ struct AccessCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(caption).font(Typo.caption).foregroundStyle(theme.current.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(text).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(theme.current.ink)
+                Text(text).font(Typo.monoCompact).foregroundStyle(theme.current.ink)
                     .lineLimit(4).truncationMode(.middle).textSelection(.enabled)
                 copyButton(text)
             }
@@ -138,9 +140,7 @@ struct AccessCard: View {
             defer { m.downloading = false }
             do {
                 let data = try await session.downloadConfig(u)
-                let p = NSSavePanel()
-                p.nameFieldStringValue = name.replacingOccurrences(of: "/", with: "_")
-                if p.runModal() == .OK, let dest = p.url { try data.write(to: dest) }
+                if let dest = FilePanels.save(name: name) { try data.write(to: dest) }
             } catch {
                 session.show(L("access.file.downloadFailed \(error.localizedDescription)"), error: true)
             }
