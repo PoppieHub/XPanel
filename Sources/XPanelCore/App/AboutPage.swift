@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct AboutPage: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let updates: AppUpdates
     private static let repository = URL(string: "https://github.com/PoppieHub/XPanel")!
 

@@ -2,10 +2,10 @@ import Foundation
 import SwiftUI
 
 struct PanelRoot: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let server: Server
     let session: PanelSession
-    @ObservedObject var tunnel: Tunnel
+    let tunnel: Tunnel
     var onEdit: () -> Void
 
     var body: some View {
@@ -78,7 +78,7 @@ struct ServiceStoppedView: View {
 
 /// Короткая плашка над разделом; как закрыть доступ — по кнопке, чтобы не занимать экран инструкцией
 struct ExposedNotice: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let port: Int
     var dismiss: () -> Void
     @State private var help = false

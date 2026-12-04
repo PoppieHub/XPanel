@@ -2,10 +2,10 @@ import Foundation
 import SwiftUI
 
 struct InboundsView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     var notice: ExposedNotice?
-    @StateObject private var ui = InboundsUI()
+    @State private var ui = InboundsUI()
 
     var body: some View {
         SidePanelHost(item: ui.panel, onClose: { ui.panel = nil }) {
@@ -66,7 +66,7 @@ struct InboundsView: View {
 }
 
 struct InboundRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let inbound: Inbound
     let clients: [PanelClient]
     let onlines: Set<String>
@@ -166,7 +166,8 @@ struct InboundRow: View {
 }
 
 @MainActor
-final class InboundsUI: ObservableObject {
+@Observable
+final class InboundsUI {
     enum Panel: Equatable {
         case duplicate(Inbound)
         case edit(Inbound)
@@ -177,5 +178,5 @@ final class InboundsUI: ObservableObject {
             }
         }
     }
-    @Published var panel: Panel?
+    var panel: Panel?
 }

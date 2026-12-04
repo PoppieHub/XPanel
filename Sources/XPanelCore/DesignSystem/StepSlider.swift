@@ -2,22 +2,23 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class StepSliderModel: ObservableObject {
-    @Published var text = ""
-    @Published var dragging = false
+@Observable
+final class StepSliderModel {
+    var text = ""
+    var dragging = false
 }
 
 /// Шкала с точками-остановками и полем ввода рядом. Бегунок защёлкивается на точках,
 /// своё значение вводится в поле и ставит бегунок между соседними точками.
 /// Значение 0 считается «без ограничения» и обычно стоит последней точкой.
 struct StepSlider: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var value: Double
     let stops: [(Double, String)]
     var display: (Double) -> String
     var parse: (String) -> Double?
     var fieldWidth: CGFloat = 120
-    @StateObject private var m = StepSliderModel()
+    @State private var m = StepSliderModel()
     @FocusState private var focused: Bool
 
     private func position(_ v: Double) -> Double {

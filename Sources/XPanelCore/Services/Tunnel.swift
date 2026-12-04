@@ -1,8 +1,9 @@
-import Combine
 import Foundation
+import Observation
 
 @MainActor
-final class Tunnel: ObservableObject {
+@Observable
+final class Tunnel {
     enum State: Equatable {
         case idle
         case verifying
@@ -14,28 +15,28 @@ final class Tunnel: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var state: State = .idle {
+    private(set) var state: State = .idle {
         didSet { if state != oldValue { onStateChange?() } }
     }
-    @Published private(set) var panel: PanelSession?
-    @Published var panelExposed = false
+    private(set) var panel: PanelSession?
+    var panelExposed = false
     let server: Server
-    var onPanelUserSaved: ((String) -> Void)?
-    var onPanelPathDetected: ((String) -> Void)?
-    var onStateChange: (() -> Void)?
+    @ObservationIgnored var onPanelUserSaved: ((String) -> Void)?
+    @ObservationIgnored var onPanelPathDetected: ((String) -> Void)?
+    @ObservationIgnored var onStateChange: (() -> Void)?
 
     /// Пользователь хочет держать туннель открытым (нажал «Подключить» и не нажимал «Отключить»)
-    private(set) var wanted = false
+    @ObservationIgnored private(set) var wanted = false
     /// Повторять имеет смысл, только если с этими настройками уже удавалось подключиться
-    private var everConnected = false
-    private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var everConnected = false
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
     /// Номер попытки переподключения; пока он больше нуля, проверка ключа и запуск ssh — части переподключения
-    @Published private(set) var retryAttempt = 0
+    private(set) var retryAttempt = 0
 
-    private var process: Process?
-    private var stderrLog = ""
-    private var stopping = false
-    private var resolved: ResolvedHost?
+    @ObservationIgnored private var process: Process?
+    @ObservationIgnored private var stderrLog = ""
+    @ObservationIgnored private var stopping = false
+    @ObservationIgnored private var resolved: ResolvedHost?
 
     init(server: Server) { self.server = server }
 

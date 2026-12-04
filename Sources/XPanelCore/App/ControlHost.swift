@@ -3,8 +3,8 @@ import Foundation
 import SwiftUI
 
 struct ControlSwitch: View {
-    @EnvironmentObject var store: ServerStore
-    @EnvironmentObject var tunnels: TunnelManager
+    @Environment(ServerStore.self) var store
+    @Environment(TunnelManager.self) var tunnels
     @AppStorage(ControlSocket.enabledKey) private var enabled = false
 
     var body: some View {

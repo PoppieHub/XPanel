@@ -42,7 +42,7 @@ struct ToastView: View {
 
 struct Notice<Actions: View>: View {
     enum Kind { case info, warning, danger }
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var kind: Kind = .warning
     var icon: String? = nil
     let title: String
@@ -93,13 +93,13 @@ extension Notice where Actions == EmptyView {
 }
 
 private struct DSPopover<Body: View>: ViewModifier {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var isPresented: Bool
     let body: () -> Body
     func body(content: Content) -> some View {
         content.popover(isPresented: $isPresented, arrowEdge: .bottom) {
             body()
-                .environmentObject(theme)
+                .environment(theme)
                 .presentationBackground(theme.current.surface)
         }
     }
@@ -140,7 +140,8 @@ enum Dialog {
 }
 
 @MainActor
-final class ConfirmCenter: ObservableObject {
+@Observable
+final class ConfirmCenter {
     static let shared = ConfirmCenter()
     struct Request: Identifiable {
         let id = UUID()
@@ -152,7 +153,7 @@ final class ConfirmCenter: ObservableObject {
         let onConfirm: () -> Void
         var onCancel: () -> Void = {}
     }
-    @Published var current: Request?
+    var current: Request?
 
     /// Новый вопрос вытесняет прежний: тот, кто ждал ответа на прежний, получает «нет»
     func ask(
@@ -172,8 +173,8 @@ final class ConfirmCenter: ObservableObject {
 }
 
 struct ConfirmOverlay: View {
-    @EnvironmentObject var theme: ThemeStore
-    @ObservedObject var center = ConfirmCenter.shared
+    @Environment(ThemeStore.self) var theme
+    private var center: ConfirmCenter { .shared }
 
     var body: some View {
         ZStack {

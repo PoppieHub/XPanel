@@ -2,19 +2,20 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class InboundEditorModel: ObservableObject {
-    @Published var draft = InboundDraft()
-    @Published var showJSON = false
-    @Published var busy = false
+@Observable
+final class InboundEditorModel {
+    var draft = InboundDraft()
+    var showJSON = false
+    var busy = false
 }
 
 /// Настройки протокола не интерпретируются: передаются панели как есть.
 struct InboundEditorPanel: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let mode: InboundsUI.Panel
     var onClose: () -> Void
-    @StateObject private var m = InboundEditorModel()
+    @State private var m = InboundEditorModel()
 
     private var editing: Inbound? { if case .edit(let ib) = mode { return ib }; return nil }
     private var usedPorts: Set<Int> { Set(session.inbounds.filter { $0.id != editing?.id }.map(\.port)) }

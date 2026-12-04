@@ -3,22 +3,23 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class AccessCardModel: ObservableObject {
+@Observable
+final class AccessCardModel {
     enum Tab: Hashable { case sub, links, file }
-    @Published var tab: Tab = .sub
-    @Published var link = 0
-    @Published var copied: String?
-    @Published var downloading = false
+    var tab: Tab = .sub
+    var link = 0
+    var copied: String?
+    var downloading = false
 }
 
 struct AccessCard: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let item: IssuedConnection
     let sub: SubscriptionSettings?
     /// В панели одного клиента имя уже в шапке; в выдаче пачкой карточки различаются по имени
     var showsName = true
-    @StateObject private var m = AccessCardModel()
+    @State private var m = AccessCardModel()
 
     private var subURL: String? { sub?.url(subId: item.subId, host: session.shareHost) }
 

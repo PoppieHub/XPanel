@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct TariffSummary: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let tariff: Tariff
     var onEdit: () -> Void
@@ -36,7 +36,7 @@ final class TariffEditModel {
 }
 
 struct TariffEditor: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let isNew: Bool
     var onSave: (Tariff) -> Void

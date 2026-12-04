@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct AppSettingsPage: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var onRelaunch: () -> Void = {}
     @State private var language = AppLanguage.selected
     @AppStorage(ControlSocket.enabledKey) private var controlEnabled = false
@@ -47,7 +47,7 @@ struct AppSettingsPage: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 12)
-                            Toggle("", isOn: $theme.requireUnlock).labelsHidden().accessibilityLabel(Text("settings.lock.toggle"))
+                            Toggle("", isOn: Bindable(theme).requireUnlock).labelsHidden().accessibilityLabel(Text("settings.lock.toggle"))
                         }
                     }
                     controlCard
@@ -91,7 +91,7 @@ struct AppSettingsPage: View {
 }
 
 struct ThemeCard: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let t: AppTheme
     let selected: Bool
     var body: some View {

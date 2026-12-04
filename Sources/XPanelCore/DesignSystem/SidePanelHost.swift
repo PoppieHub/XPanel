@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Вместо системного .inspector: тот добавлял тулбар окна (сдвигал раскладку) и падал при закрытии.
 struct SidePanelHost<Item, Main: View, Panel: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: Item?
     /// Одна ширина для всех панелей: в узкой QR-код, подсказки и ссылки сжимаются
@@ -46,7 +46,7 @@ struct SidePanelHost<Item, Main: View, Panel: View>: View {
 
 /// Шапка боковой панели: заголовок, пояснение и кнопка закрытия
 struct SidePanelHeader: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var subtitle: String? = nil
     /// Esc закрывает панель, если внизу нет своей кнопки «Отмена»

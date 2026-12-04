@@ -2,23 +2,24 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class LogsModel: ObservableObject {
+@Observable
+final class LogsModel {
     enum Kind: String, CaseIterable, Identifiable { case xray, panel; var id: String { rawValue } }
-    @Published var kind: Kind = .xray
-    @Published var xray: [XrayLogEntry] = []
-    @Published var panel: [String] = []
-    @Published var error: String?
-    @Published var loading = false
+    var kind: Kind = .xray
+    var xray: [XrayLogEntry] = []
+    var panel: [String] = []
+    var error: String?
+    var loading = false
     /// Xray не пишет access-лог — журнал подключений пуст не потому, что никто не подключался
-    @Published var accessOff = false
-    @Published var filter = ""
-    @Published var width: CGFloat = 1000
+    var accessOff = false
+    var filter = ""
+    var width: CGFloat = 1000
 }
 
 struct LogsView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
-    @StateObject private var m = LogsModel()
+    @State private var m = LogsModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

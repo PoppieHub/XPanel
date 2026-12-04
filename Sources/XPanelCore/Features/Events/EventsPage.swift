@@ -3,15 +3,16 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class EventsUI: ObservableObject {
-    @Published var problemsOnly = false
+@Observable
+final class EventsUI {
+    var problemsOnly = false
 }
 
 struct EventsPage: View {
-    @EnvironmentObject var theme: ThemeStore
-    @ObservedObject var log = EventLog.shared
+    @Environment(ThemeStore.self) var theme
+    private var log: EventLog { .shared }
     let server: Server
-    @StateObject private var ui = EventsUI()
+    @State private var ui = EventsUI()
 
     private var items: [LogEvent] {
         let all = log.entries(server.id).reversed()
@@ -86,7 +87,7 @@ struct EventsPage: View {
 }
 
 struct EventRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let event: LogEvent
     private static let time: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f

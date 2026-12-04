@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Пустая строка — «без значка».
 struct SymbolPicker: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var selection: String
     let sections: [(title: String, symbols: [String])]
     let noneTitle: String

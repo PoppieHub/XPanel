@@ -2,17 +2,18 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class ShareModel: ObservableObject {
-    @Published var item: IssuedConnection?
-    @Published var sub: SubscriptionSettings?
+@Observable
+final class ShareModel {
+    var item: IssuedConnection?
+    var sub: SubscriptionSettings?
 }
 
 struct ShareSheet: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let client: PanelClient
     var onClose: () -> Void
-    @StateObject private var m = ShareModel()
+    @State private var m = ShareModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

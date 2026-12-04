@@ -128,12 +128,12 @@ public enum XPanelEntry {
 
 struct XPanelApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var store = DemoServers.enabled ? ServerStore.preview(DemoServers.list()) : ServerStore()
-    @StateObject private var tunnels = TunnelManager()
-    @StateObject private var theme = ThemeStore()
+    @State private var store = DemoServers.enabled ? ServerStore.preview(DemoServers.list()) : ServerStore()
+    @State private var tunnels = TunnelManager()
+    @State private var theme = ThemeStore()
     @State private var lock = AppLock()
     @State private var updates = AppUpdates()
-    @StateObject private var ui = UIState()
+    @State private var ui = UIState()
 
     var body: some Scene {
         WindowGroup("XPanel") {
@@ -176,10 +176,10 @@ struct XPanelApp: App {
         .overlay { ConfirmOverlay() }
         .buttonStyle(.ds(.secondary))
         .toggleStyle(.ds)
-        .environmentObject(store)
-        .environmentObject(tunnels)
-        .environmentObject(theme)
-        .environmentObject(ui)
+        .environment(store)
+        .environment(tunnels)
+        .environment(theme)
+        .environment(ui)
         .tint(theme.current.accent)
         .frame(minWidth: 760, minHeight: 540)
         .onAppear {
@@ -207,7 +207,7 @@ struct XPanelApp: App {
 }
 
 struct LockView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let lock: AppLock
     var body: some View {
         ZStack {

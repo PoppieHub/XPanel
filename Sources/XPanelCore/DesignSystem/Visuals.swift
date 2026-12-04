@@ -4,14 +4,8 @@ import CoreImage.CIFilterBuiltins
 import Foundation
 import SwiftUI
 
-@MainActor
-final class Box<T>: ObservableObject {
-    @Published var value: T
-    init(_ v: T) { value = v }
-}
-
 struct Ring: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     /// Доля 0...1
     let value: Double
@@ -66,7 +60,7 @@ enum QR {
 /// Один Canvas вместо Swift Charts: тот при каждом изменении размера окна заново строит всю раскладку
 /// (на «Обзоре» это было ~70% времени шага).
 struct LineChart: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let primary: [Double]
     let secondary: [Double]
     var label: (Double) -> String
@@ -128,7 +122,7 @@ struct LineChart: View {
 }
 
 struct TunnelRings: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.controlActiveState) private var activeState
     var animated = true

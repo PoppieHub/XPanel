@@ -2,9 +2,9 @@ import Foundation
 import SwiftUI
 
 struct ServerScreen: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let server: Server
-    @ObservedObject var tunnel: Tunnel
+    let tunnel: Tunnel
     var onEdit: () -> Void
 
     var body: some View {

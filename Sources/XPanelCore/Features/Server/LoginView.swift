@@ -11,7 +11,7 @@ final class LoginModel {
 }
 
 struct LoginView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let server: Server
     let error: String?
     let otp: Bool

@@ -3,13 +3,16 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class ServerSettingsModel: ObservableObject {
-    @Published var server: Server
-    @Published var sshPassword: String
-    @Published var panelPassword: String
-    @Published var token: String
-    @Published var width: CGFloat = 900
-    var initialSSH: String, initialPanel: String, initialToken: String
+@Observable
+final class ServerSettingsModel {
+    var server: Server
+    var sshPassword: String
+    var panelPassword: String
+    var token: String
+    var width: CGFloat = 900
+    @ObservationIgnored var initialSSH: String
+    @ObservationIgnored var initialPanel: String
+    @ObservationIgnored var initialToken: String
     init(server: Server) {
         self.server = server
         initialSSH = Secrets.get(account: server.sshSecretAccount) ?? ""
@@ -34,8 +37,8 @@ final class ServerSettingsModel: ObservableObject {
 }
 
 struct ServerSettingsPage: View {
-    @EnvironmentObject var theme: ThemeStore
-    @StateObject private var m: ServerSettingsModel
+    @Environment(ThemeStore.self) var theme
+    @State private var m: ServerSettingsModel
     let original: Server
     let isNew: Bool
     var onSave: (Server) -> Void
@@ -46,7 +49,7 @@ struct ServerSettingsPage: View {
         server: Server, isNew: Bool, onSave: @escaping (Server) -> Void,
         onCancel: @escaping () -> Void, onDelete: @escaping () -> Void
     ) {
-        _m = StateObject(wrappedValue: ServerSettingsModel(server: server))
+        _m = State(initialValue: ServerSettingsModel(server: server))
         original = server
         self.isNew = isNew
         self.onSave = onSave

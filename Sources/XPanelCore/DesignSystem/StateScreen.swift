@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct StateIcon: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let systemName: String
     /// nil — приглушённый (нейтральное состояние)
     var tone: Color? = nil
@@ -17,7 +17,7 @@ struct StateIcon: View {
 }
 
 struct StateScreen<Visual: View, Detail: View, Actions: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var message: String? = nil
     var width: CGFloat = 480
@@ -61,7 +61,7 @@ extension StateScreen where Detail == EmptyView, Actions == EmptyView {
 }
 
 struct EmptyState: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let icon: String
     let title: String
     var message: String? = nil
@@ -85,7 +85,7 @@ struct EmptyState: View {
 }
 
 struct MonoBlock: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let text: String
     var maxHeight: CGFloat = 160
     var body: some View {

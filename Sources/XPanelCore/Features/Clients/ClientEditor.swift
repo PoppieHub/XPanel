@@ -27,7 +27,7 @@ final class ClientEditorModel {
 }
 
 struct ClientEditor: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let client: PanelClient?
     var onClose: () -> Void

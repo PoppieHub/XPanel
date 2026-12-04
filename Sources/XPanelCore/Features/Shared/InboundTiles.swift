@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct InboundTiles: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     @Binding var selection: Set<Int>
     var multiple = true

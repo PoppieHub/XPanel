@@ -6,7 +6,7 @@ struct DSToggleStyle: ToggleStyle {
 }
 
 private struct DSToggleBody: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var enabled
     let configuration: ToggleStyleConfiguration
@@ -36,7 +36,7 @@ extension ToggleStyle where Self == DSToggleStyle {
 }
 
 struct Segmented<T: Hashable>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Namespace private var ns
     @State private var hovered: T?
     @Binding var selection: T
@@ -112,7 +112,7 @@ final class DSFocus {
 }
 
 struct SearchField: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var text: String
     var prompt = L("common.search")
     @FocusState private var focused: Bool
@@ -139,9 +139,9 @@ struct SearchField: View {
 }
 
 struct CopyField: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let text: String
-    @StateObject private var copied = Box(false)
+    @State private var copied = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -149,9 +149,9 @@ struct CopyField: View {
                 .font(Typo.mono).foregroundStyle(theme.current.ink)
                 .lineLimit(1).truncationMode(.middle)
                 .textSelection(.enabled)
-            Image(systemName: copied.value ? "checkmark" : "doc.on.doc")
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(copied.value ? theme.current.accent : theme.current.muted)
+                .foregroundStyle(copied ? theme.current.accent : theme.current.muted)
                 .frame(width: 14)
         }
         .padding(.horizontal, 11).frame(height: 30)
@@ -161,18 +161,18 @@ struct CopyField: View {
         .pressable(text, action: copy)
         .accessibilityHint(L("common.copy"))
         .help("common.copy")
-        .animation(.easeOut(duration: 0.15), value: copied.value)
+        .animation(.easeOut(duration: 0.15), value: copied)
     }
 
     private func copy() {
         Dialog.copy(text)
-        copied.value = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied.value = false }
+        copied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
     }
 }
 
 struct MenuSelect<T: Hashable>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var selection: T
     let options: [(T, String)]
     @State private var hovered = false
@@ -201,7 +201,7 @@ struct MenuSelect<T: Hashable>: View {
 }
 
 struct JSONEditor: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var text: String
     var height: CGFloat = 180
 

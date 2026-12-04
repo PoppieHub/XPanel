@@ -28,7 +28,7 @@ struct ConnectingView: View {
 }
 
 struct TrustView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let host: ResolvedHost
     let fingerprints: [String]
     var onTrust: () -> Void

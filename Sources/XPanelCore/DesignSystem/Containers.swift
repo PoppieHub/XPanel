@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct Card<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var padding: CGFloat = Space.card
     var fillHeight = false
     @ViewBuilder var content: Content
@@ -16,7 +16,7 @@ struct Card<Content: View>: View {
 }
 
 struct ListCard<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
@@ -30,7 +30,7 @@ struct ListCard<Content: View>: View {
 /// Таблица в карточке: заголовки колонок стоят на месте, прокручиваются только строки внутри карточки.
 /// Карточка занимает высоту до низа страницы, а короткий список — по содержимому.
 struct TableCard<Header: View, Rows: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @ViewBuilder var header: Header
     @ViewBuilder var rows: Rows
 
@@ -51,13 +51,13 @@ struct TableCard<Header: View, Rows: View>: View {
 }
 
 struct RowDivider: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var inset: CGFloat = 18
     var body: some View { Rectangle().fill(theme.current.line).frame(height: 1).padding(.leading, inset) }
 }
 
 struct PageHeader<Actions: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var subtitle: String? = nil
     @ViewBuilder var actions: Actions
@@ -100,7 +100,7 @@ extension PageHeader where Actions == EmptyView {
 }
 
 struct Disclosure<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var subtitle: String? = nil
     @Binding var isOpen: Bool
@@ -157,7 +157,7 @@ struct WrapStack: Layout {
 }
 
 struct SettingsCard<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     let subtitle: String?
     @ViewBuilder var content: Content
@@ -181,7 +181,7 @@ struct SettingsCard<Content: View>: View {
 }
 
 struct Field<Content: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let label: String
     let hint: String?
     let error: String?
@@ -212,7 +212,7 @@ struct Field<Content: View>: View {
 }
 
 struct InfoRow<Accessory: View>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let label: String
     let value: String
     var mono = false

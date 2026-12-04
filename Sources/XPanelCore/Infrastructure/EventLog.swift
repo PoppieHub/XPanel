@@ -1,14 +1,15 @@
-import Combine
 import Foundation
+import Observation
 
 /// Журнал событий по серверам: локальные файлы JSONL, без паролей и путей панели
 @MainActor
-final class EventLog: ObservableObject {
+@Observable
+final class EventLog {
     static var shared = EventLog()
     private let directory: URL?
     init(directory: URL? = nil) { self.directory = directory }
-    @Published private(set) var events: [UUID: [LogEvent]] = [:]
-    var limit = 2000
+    private(set) var events: [UUID: [LogEvent]] = [:]
+    @ObservationIgnored var limit = 2000
     private let enc: JSONEncoder = {
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e
     }()
@@ -24,7 +25,7 @@ final class EventLog: ObservableObject {
         return AppPaths.dir("events")
     }
     private func file(_ id: UUID) -> URL { dir.appendingPathComponent(id.uuidString + ".jsonl") }
-    private var disabled: Bool { ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil }
+    @ObservationIgnored private var disabled: Bool { ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil }
 
     func entries(_ id: UUID) -> [LogEvent] {
         if let e = events[id] { return e }

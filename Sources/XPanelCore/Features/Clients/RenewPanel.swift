@@ -2,11 +2,11 @@ import Foundation
 import SwiftUI
 
 struct RenewPanel: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     let email: String
     var onClose: () -> Void
-    @StateObject private var busy = Box(false)
+    @State private var busy = false
 
     private var client: PanelClient? { session.clients.first { $0.email == email } }
 
@@ -65,7 +65,7 @@ struct RenewPanel: View {
                         }
                     }
                     .padding(Space.card)
-                    .disabled(busy.value)
+                    .disabled(busy)
                 }
             } else {
                 Text("renew.notFound").foregroundStyle(theme.current.muted).padding(Space.card)
@@ -80,9 +80,9 @@ struct RenewPanel: View {
     }
 
     private func run(_ op: @escaping () async -> Bool) {
-        busy.value = true
+        busy = true
         Task {
-            _ = await op(); busy.value = false
+            _ = await op(); busy = false
         }
     }
 }

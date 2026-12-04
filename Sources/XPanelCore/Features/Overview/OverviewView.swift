@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 struct OverviewView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     @State private var width: CGFloat = 0
     @State private var ui = OverviewUI()

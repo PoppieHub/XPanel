@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Доступность пунктов — только по выбранному серверу: состояние туннеля меню не наблюдает, проверка — в действии.
 struct ServerCommands: Commands {
-    @ObservedObject var ui: UIState
-    @ObservedObject var store: ServerStore
+    let ui: UIState
+    let store: ServerStore
     let tunnels: TunnelManager
 
     private var server: Server? { ui.route?.serverID.flatMap { id in store.servers.first { $0.id == id } } }

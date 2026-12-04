@@ -11,13 +11,14 @@ struct ComboOption<T: Hashable> {
 }
 
 @MainActor
-final class ComboModel: ObservableObject {
-    @Published var text = ""
-    @Published var open = false
-    @Published var highlighted = 0
-    @Published var outsideClicks = 0
-    var frame: CGRect = .zero
-    private var monitor: Any?
+@Observable
+final class ComboModel {
+    var text = ""
+    var open = false
+    var highlighted = 0
+    var outsideClicks = 0
+    @ObservationIgnored var frame: CGRect = .zero
+    @ObservationIgnored private var monitor: Any?
 
     /// Клик по пустому месту окна на macOS не снимает фокус с поля — ловим его сами, пока список открыт.
     func watchOutside(_ on: Bool) {
@@ -39,7 +40,7 @@ final class ComboModel: ObservableObject {
 
 /// Список раскрывается в разметке под полем, чтобы его не обрезал край прокрутки.
 struct ComboField<T: Hashable>: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Binding var value: T
     let options: [ComboOption<T>]
     var prompt = ""
@@ -49,7 +50,7 @@ struct ComboField<T: Hashable>: View {
     var custom: ((T) -> ComboOption<T>)? = nil
     var maxRows = 6
     var initiallyOpen = false
-    @StateObject private var m = ComboModel()
+    @State private var m = ComboModel()
     @FocusState private var focused: Bool
 
     private var showsAll: Bool {

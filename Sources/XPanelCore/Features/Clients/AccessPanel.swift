@@ -2,13 +2,14 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class AccessPanelModel: ObservableObject {
-    @Published var tariffs: [Tariff] = []
-    @Published var selected: UUID?
-    @Published var editing: Tariff?
-    @Published var people: [String] = [""]
+@Observable
+final class AccessPanelModel {
+    var tariffs: [Tariff] = []
+    var selected: UUID?
+    var editing: Tariff?
+    var people: [String] = [""]
     /// Постоянные id строк «Кому»: по номеру строки SwiftUI отдал бы состояние удалённого поля соседнему
-    @Published var rowIDs: [UUID] = [UUID()]
+    var rowIDs: [UUID] = [UUID()]
 
     func addPerson() { people.append(""); rowIDs.append(UUID()) }
     func removePerson(at i: Int) {
@@ -16,17 +17,17 @@ final class AccessPanelModel: ObservableObject {
         people.remove(at: i); rowIDs.remove(at: i)
     }
     func resetPeople() { people = [""]; rowIDs = [UUID()] }
-    @Published var busy = false
-    @Published var result: [IssuedConnection]?
-    @Published var sub: SubscriptionSettings?
-    @Published var copied = false
+    var busy = false
+    var result: [IssuedConnection]?
+    var sub: SubscriptionSettings?
+    var copied = false
 }
 
 struct AccessPanel: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     var onClose: () -> Void
-    @StateObject private var m = AccessPanelModel()
+    @State private var m = AccessPanelModel()
 
     private var existing: Set<String> { Set(session.clients.map(\.email)) }
     private var tariff: Tariff? { m.tariffs.first { $0.id == m.selected } }

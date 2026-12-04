@@ -2,10 +2,10 @@ import Foundation
 import SwiftUI
 
 struct Sidebar: View {
-    @EnvironmentObject var store: ServerStore
-    @EnvironmentObject var tunnels: TunnelManager
-    @EnvironmentObject var theme: ThemeStore
-    @EnvironmentObject var ui: UIState
+    @Environment(ServerStore.self) var store
+    @Environment(TunnelManager.self) var tunnels
+    @Environment(ThemeStore.self) var theme
+    @Environment(UIState.self) var ui
     var compact = false
     var updateAvailable = false
 
@@ -49,10 +49,10 @@ struct Sidebar: View {
 }
 
 struct ServerGroup: View {
-    @EnvironmentObject var theme: ThemeStore
-    @EnvironmentObject var ui: UIState
+    @Environment(ThemeStore.self) var theme
+    @Environment(UIState.self) var ui
     let server: Server
-    @ObservedObject var tunnel: Tunnel
+    let tunnel: Tunnel
     var compact = false
 
     private var selected: Bool { ui.route?.serverID == server.id }
@@ -201,8 +201,8 @@ struct ServerGroup: View {
 }
 
 struct SectionList: View {
-    @EnvironmentObject var theme: ThemeStore
-    @EnvironmentObject var ui: UIState
+    @Environment(ThemeStore.self) var theme
+    @Environment(UIState.self) var ui
     let session: PanelSession
     let serverID: UUID
     var compact = false
@@ -248,7 +248,7 @@ struct SectionListPlaceholder: View {
 }
 
 struct SectionRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let tab: PanelSession.Tab
     let selected: Bool
     let count: String?
@@ -301,7 +301,7 @@ struct SectionRow: View {
 }
 
 struct ExtraRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     let icon: String
     let selected: Bool
@@ -337,7 +337,7 @@ struct ExtraRow: View {
 }
 
 struct SettingsSectionRow: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let selected: Bool
     var compact = false
     var body: some View {

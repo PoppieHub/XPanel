@@ -46,7 +46,7 @@ struct DSSpinner: View {
 }
 
 private struct DSButtonBody: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     @Environment(\.isEnabled) private var enabled
     @Environment(\.dsLoading) private var loading
     @State private var hover = false
@@ -124,7 +124,7 @@ struct IconButton: View {
 }
 
 struct IconMenu: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     var systemName = "ellipsis"
     var vertical = false
     let help: String
@@ -150,7 +150,7 @@ struct IconMenu: View {
 }
 
 struct InlineAction: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var loading = false
     var action: () -> Void
@@ -169,7 +169,7 @@ struct InlineAction: View {
 }
 
 struct Chip: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let title: String
     var icon: String? = nil
     let selected: Bool

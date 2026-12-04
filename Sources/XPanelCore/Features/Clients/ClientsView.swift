@@ -19,7 +19,7 @@ final class ClientsUI {
 }
 
 struct ClientsView: View {
-    @EnvironmentObject var theme: ThemeStore
+    @Environment(ThemeStore.self) var theme
     let session: PanelSession
     var notice: ExposedNotice?
     @State private var ui = ClientsUI()
