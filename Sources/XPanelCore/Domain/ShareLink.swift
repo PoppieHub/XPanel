@@ -1,5 +1,6 @@
 import Foundation
 
+/// Ссылки подключения из панели
 enum ShareLink {
     /// Ссылка, собранная панелью по запросу через туннель, указывает на localhost — подставляем адрес сервера
     static func replacingLoopbackHost(_ link: String, with host: String) -> String {

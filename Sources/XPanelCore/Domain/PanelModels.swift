@@ -10,6 +10,7 @@ enum XrayState: Equatable, Sendable {
     }
 }
 
+/// Статус сервера из panel/api/server/status
 struct ServerStatus: Equatable {
     var cpu = 0.0, cpuCores = 0
     var memCur = 0.0, memTotal = 0.0
@@ -51,6 +52,7 @@ struct NetSample: Identifiable, Equatable {
     let down: Double
 }
 
+/// Инбаунд из inbounds/list
 struct Inbound: Identifiable, Equatable {
     let id: Int
     var remark: String
@@ -96,6 +98,7 @@ struct Inbound: Identifiable, Equatable {
     }
 }
 
+/// Клиент из clients/list
 struct PanelClient: Identifiable, Equatable {
     var id: String { email }
     var email: String

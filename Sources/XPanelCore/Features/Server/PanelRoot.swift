@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+/// Раздел сервера после подключения: вход в панель, ошибки, служба остановлена или вкладки
 struct PanelRoot: View {
     @Environment(ThemeStore.self) var theme
     let server: Server

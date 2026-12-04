@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 
+/// SSH-туннель к одному серверу: проверка ключа хоста, запуск ssh, переподключение, создание `PanelSession`
 @MainActor
 @Observable
 final class Tunnel {

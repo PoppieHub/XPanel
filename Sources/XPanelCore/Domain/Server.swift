@@ -1,5 +1,6 @@
 import Foundation
 
+/// Настройки сервера: SSH, панель, вид в списке. Проверка полей перед ssh — `validationError`
 struct Server: Identifiable, Codable, Hashable {
     enum AuthMethod: String, Codable, CaseIterable, Identifiable {
         case key, password

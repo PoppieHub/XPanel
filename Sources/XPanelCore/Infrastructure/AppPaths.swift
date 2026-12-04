@@ -1,5 +1,6 @@
 import Foundation
 
+/// Папка данных приложения; тесты и демо подменяют её на временную
 enum AppPaths {
     private static let storedSupport = Locked(
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

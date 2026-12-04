@@ -1,6 +1,7 @@
 import CoreFoundation
 import Foundation
 
+/// Описание инструмента MCP: схема аргументов и их проверка до отправки в XPanel
 struct MCPTool {
     let method: ControlMethod
     var name: String { method.rawValue }

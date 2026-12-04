@@ -1,5 +1,6 @@
 import Foundation
 
+/// Режим `XPanel --mcp`: MCP-сервер по stdio, пересылает вызовы инструментов в сокет управления
 final class MCPBridge {
     private enum Phase { case starting, initializing, ready }
 

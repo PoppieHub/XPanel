@@ -12,6 +12,8 @@ if ! xcrun swift-format lint --strict --recursive --configuration .swift-format 
   echo "Код не отформатирован: xcrun swift-format format -i -r --configuration .swift-format Package.swift Sources Tests Tools" >&2
   exit 1
 fi
+# Карта кода для людей и агентов — всегда по текущему коду
+swift Tools/make_map.swift > docs/MAP.md
 # Тесты проверяют русские тексты: переводы из каталога, язык — русский
 mkdir -p .build/l10n
 xcrun xcstringstool compile Resources/Localizable.xcstrings -o .build/l10n >/dev/null

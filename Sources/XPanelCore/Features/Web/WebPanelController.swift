@@ -1,6 +1,7 @@
 import Foundation
 import WebKit
 
+/// Встроенная веб-панель сессии: WKWebView, cookie входа, открытие нужного раздела
 @MainActor
 final class WebPanelController: SessionAttachment {
     let webView: WKWebView

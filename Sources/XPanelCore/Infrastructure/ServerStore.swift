@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 
+/// Список серверов в UserDefaults
 @MainActor
 @Observable
 final class ServerStore {

@@ -1,5 +1,6 @@
 import Foundation
 
+/// Тариф выдачи: инбаунды, трафик, срок, устройства
 struct Tariff: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String

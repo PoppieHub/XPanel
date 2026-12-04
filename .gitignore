@@ -14,6 +14,7 @@ AppIcon.png
 /docs/CONTROL.md
 /docs/DEVELOPMENT.md
 /docs/LOCALIZATION.md
+/docs/MAP.md
 /.env
 /.env.*
 *.keychain*

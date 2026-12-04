@@ -1,5 +1,6 @@
 import Foundation
 
+/// Черновик инбаунда для копии и правки JSON
 struct InboundDraft: Equatable {
     var remark = ""
     var port = 443

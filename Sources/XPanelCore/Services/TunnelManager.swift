@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Observation
 
+/// Туннели всех серверов; переподключение при смене сети и пробуждении Mac
 @MainActor
 @Observable
 final class TunnelManager {

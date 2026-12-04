@@ -19,6 +19,7 @@ enum ControlMethod: String, CaseIterable, Sendable {
     case stopXray = "stop_xray"
 }
 
+/// Управление для ИИ: запрос из сокета → действие с сессией панели (docs/CONTROL.md)
 @MainActor
 final class ControlAPI {
     struct Failure: Error {

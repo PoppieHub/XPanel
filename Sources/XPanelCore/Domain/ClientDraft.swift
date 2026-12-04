@@ -1,5 +1,6 @@
 import Foundation
 
+/// Черновик клиента в редакторе
 struct ClientDraft {
     var email = "user-" + randomToken(6)
     var inboundIds: Set<Int> = []

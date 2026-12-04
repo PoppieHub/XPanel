@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 
+/// Вход в одну панель 3x-ui и всё, что с ней делается: опрос, данные, действия через `perform`. Живёт, пока открыт туннель
 @MainActor
 @Observable
 final class PanelSession {

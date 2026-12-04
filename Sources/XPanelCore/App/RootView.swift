@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 
+/// Маршрут окна (сервер, настройки, добавление сервера) и открытая боковая панель
 @MainActor
 @Observable
 final class UIState {
