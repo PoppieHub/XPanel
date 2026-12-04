@@ -69,3 +69,15 @@ struct SidePanelHeader: View {
         .padding(.horizontal, Space.card).padding(.top, 18).padding(.bottom, 8)
     }
 }
+
+/// Подвал боковой панели: действия, над ними разделительная линия
+struct SidePanelFooter<Content: View>: View {
+    @Environment(ThemeStore.self) private var theme
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        HStack(spacing: 10) { content }
+            .padding(Space.card)
+            .overlay(alignment: .top) { Rectangle().fill(theme.current.line).frame(height: 1) }
+    }
+}

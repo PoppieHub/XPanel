@@ -95,7 +95,7 @@ struct AccessPanel: View {
                 .padding(Space.card)
             }
             if m.editing == nil {
-                HStack(spacing: 10) {
+                SidePanelFooter {
                     Spacer()
                     Button("common.cancel", action: onClose).keyboardShortcut(.cancelAction)
                     Button(actionTitle, action: issue)
@@ -104,8 +104,6 @@ struct AccessPanel: View {
                         .disabled(count == 0 || !problems.isEmpty || tariff == nil || tariff?.inboundIds.isEmpty == true)
                         .loading(m.busy)
                 }
-                .padding(Space.card)
-                .overlay(alignment: .top) { Rectangle().fill(theme.current.line).frame(height: 1) }
             }
         }
     }

@@ -108,15 +108,13 @@ struct AccessResults: View {
                 }
                 .padding(.horizontal, Space.card).padding(.bottom, Space.card)
             }
-            HStack(spacing: 10) {
+            SidePanelFooter {
                 Button("access.grantMore") {
                     m.result = nil; m.copied = false; m.resetPeople()
                 }
                 Spacer()
                 Button("common.done", action: onClose).buttonStyle(.ds(.primary)).keyboardShortcut(.defaultAction)
             }
-            .padding(Space.card)
-            .overlay(alignment: .top) { Rectangle().fill(theme.current.line).frame(height: 1) }
         }
     }
 

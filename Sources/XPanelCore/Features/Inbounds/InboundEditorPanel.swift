@@ -21,13 +21,15 @@ struct InboundEditorPanel: View {
     private var usedPorts: Set<Int> { Set(session.inbounds.filter { $0.id != editing?.id }.map(\.port)) }
     private var error: String? { InboundBuilder.validate(m.draft) }
 
-    /// Порт у копии как у основы: часто копия идёт на другую ноду
+    private var portWarning: String? {
+        InboundBuilder.portWarning(m.draft, others: session.inbounds.filter { $0.id != editing?.id })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SidePanelHeader(
                 title: editing == nil ? L("inbounds.editor.duplicateTitle") : L("inbounds.editor.editTitle"),
                 subtitle: m.draft.summary, onClose: onClose)
-
             DSScroll {
                 VStack(alignment: .leading, spacing: 20) {
                     if editing == nil {
@@ -36,68 +38,12 @@ struct InboundEditorPanel: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Field(L("inbounds.editor.name")) { TextField("", text: $m.draft.remark).inputChrome(theme.current) }
-                    Field(
-                        L("inbounds.editor.port"),
-                        hint: InboundBuilder.portWarning(m.draft, others: session.inbounds.filter { $0.id != editing?.id }) == nil
-                            ? L("inbounds.editor.portHint") : nil
-                    ) {
-                        HStack(spacing: 8) {
-                            TextField("", value: $m.draft.port, format: .number.grouping(.never))
-                                .inputChrome(theme.current).frame(maxWidth: 140)
-                            IconButton(systemName: "wand.and.stars", help: L("inbounds.editor.freePort")) {
-                                m.draft.port = InboundBuilder.freePort(preferred: m.draft.port, used: usedPorts)
-                            }
-                        }
-                        if let w = InboundBuilder.portWarning(m.draft, others: session.inbounds.filter { $0.id != editing?.id }) {
-                            Notice(title: w, fill: true)
-                        }
-                    }
-                    Disclosure(
-                        title: L("inbounds.editor.json.title"),
-                        subtitle: L("inbounds.editor.json.subtitle"),
-                        isOpen: $m.showJSON
-                    ) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Field("settings", hint: L("inbounds.editor.json.settingsHint")) {
-                                JSONEditor(text: $m.draft.settings, height: 150)
-                            }
-                            Field("streamSettings") { JSONEditor(text: $m.draft.stream, height: 260) }
-                            Field("sniffing") { JSONEditor(text: $m.draft.sniffing, height: 110) }
-                        }
-                    }
+                    portField
+                    jsonSection
                 }
                 .padding(Space.card)
             }
-
-            VStack(alignment: .leading, spacing: 10) {
-                if let error {
-                    Label(error, systemImage: "exclamationmark.circle").font(Typo.caption).foregroundStyle(Tone.danger)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack(spacing: 10) {
-                    Spacer()
-                    Button("common.cancel", action: onClose).keyboardShortcut(.cancelAction)
-                    Button(editing == nil ? L("inbounds.editor.createCopy") : L("common.save")) {
-                        m.busy = true
-                        Task {
-                            let done: Bool
-                            if let ib = editing {
-                                done = await session.updateInbound(ib, m.draft)
-                            } else {
-                                done = await session.duplicateInbound(m.draft)
-                            }
-                            m.busy = false
-                            if done { onClose() }
-                        }
-                    }
-                    .buttonStyle(.ds(.primary))
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(error != nil)
-                    .loading(m.busy)
-                }
-            }
-            .padding(Space.card)
-            .overlay(alignment: .top) { Rectangle().fill(theme.current.line).frame(height: 1) }
+            footer
         }
         .onAppear {
             switch mode {
@@ -110,4 +56,57 @@ struct InboundEditorPanel: View {
         }
     }
 
+    /// Порт у копии как у основы: часто копия идёт на другую ноду. Совпадение — предупреждение, не ошибка.
+    private var portField: some View {
+        let warning = portWarning
+        return Field(L("inbounds.editor.port"), hint: warning == nil ? L("inbounds.editor.portHint") : nil) {
+            HStack(spacing: 8) {
+                TextField("", value: $m.draft.port, format: .number.grouping(.never))
+                    .inputChrome(theme.current).frame(maxWidth: 140)
+                IconButton(systemName: "wand.and.stars", help: L("inbounds.editor.freePort")) {
+                    m.draft.port = InboundBuilder.freePort(preferred: m.draft.port, used: usedPorts)
+                }
+            }
+            if let warning { Notice(title: warning, fill: true) }
+        }
+    }
+
+    private var jsonSection: some View {
+        Disclosure(title: L("inbounds.editor.json.title"), subtitle: L("inbounds.editor.json.subtitle"), isOpen: $m.showJSON) {
+            VStack(alignment: .leading, spacing: 16) {
+                Field("settings", hint: L("inbounds.editor.json.settingsHint")) { JSONEditor(text: $m.draft.settings, height: 150) }
+                Field("streamSettings") { JSONEditor(text: $m.draft.stream, height: 260) }
+                Field("sniffing") { JSONEditor(text: $m.draft.sniffing, height: 110) }
+            }
+        }
+    }
+
+    private var footer: some View {
+        SidePanelFooter {
+            VStack(alignment: .leading, spacing: 10) {
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle").font(Typo.caption).foregroundStyle(Tone.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 10) {
+                    Spacer()
+                    Button("common.cancel", action: onClose).keyboardShortcut(.cancelAction)
+                    Button(editing == nil ? L("inbounds.editor.createCopy") : L("common.save"), action: save)
+                        .buttonStyle(.ds(.primary))
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(error != nil)
+                        .loading(m.busy)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        m.busy = true
+        Task {
+            let done = if let ib = editing { await session.updateInbound(ib, m.draft) } else { await session.duplicateInbound(m.draft) }
+            m.busy = false
+            if done { onClose() }
+        }
+    }
 }
