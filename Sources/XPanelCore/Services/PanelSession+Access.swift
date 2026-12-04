@@ -95,15 +95,8 @@ extension PanelSession {
                 }
             }
         } else {
-            let ib = targets[0]
             for (n, f) in zip(names, fields) {
-                let c = f.merging(Self.v2Secrets(for: ib)) { $1 }
-                do {
-                    try await api.call(
-                        "POST", "panel/api/inbounds/addClient", json: ["id": ib.id, "settings": jsonString(["clients": [c]])])
-                } catch {
-                    failed[n] = error.localizedDescription
-                }
+                do { try await v2AddClient(f, to: targets[0]) } catch { failed[n] = error.localizedDescription }
             }
         }
         return (subIds, failed)
