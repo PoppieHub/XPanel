@@ -141,4 +141,26 @@ func maintenanceTests() async {
         checkEqual(ses.service, .running, "не остановилась — состояние прежнее")
         check(ses.toast?.text.contains("root") == true, ses.toast?.text ?? "")
     }
+    await test("файл подписки качает сервер по SSH: http-адрес не упирается в ATS и закрытый порт") {
+        let (ses, _) = await session(v3: true)
+        defer { ses.shutdown() }
+        var sent: [String] = []
+        ses.remote = { c in
+            sent.append(c.line); return ProcResult(code: 0, out: "{\"outbounds\":[]}")
+        }
+        let data = try await ses.downloadConfig(URL(string: "http://vpn.example.com:2096/json/abc123")!)
+        checkEqual(String(decoding: data, as: UTF8.self), "{\"outbounds\":[]}")
+        checkEqual(sent.count, 1)
+        check(sent.first?.hasPrefix("curl ") == true, sent.first ?? "")
+        check(sent.first?.hasSuffix("-- 'http://vpn.example.com:2096/json/abc123'") == true, sent.first ?? "")
+
+        ses.remote = { _ in ProcResult(code: 22, out: "", err: "curl: (22) The requested URL returned error: 404") }
+        await checkThrows({ _ = try await ses.downloadConfig(URL(string: "http://vpn.example.com/json/x")!) }) {
+            ($0 as? PanelSession.DownloadError) == .refused
+        }
+        ses.remote = { _ in ProcResult(code: 7, out: "") }
+        await checkThrows({ _ = try await ses.downloadConfig(URL(string: "http://vpn.example.com/json/x")!) }) {
+            ($0 as? PanelSession.DownloadError) == .unreachable
+        }
+    }
 }

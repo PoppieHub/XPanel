@@ -4,10 +4,37 @@ enum ServiceState: Equatable {
     case running, restarting, updating, stopped
 }
 
-enum RemoteCommand {
+enum RemoteCommand: Equatable {
     case startPanel, stopPanel
-    /// Только фиксированные строки: в удалённый шелл не попадает ничего из ввода
-    var line: String { self == .startPanel ? "x-ui start" : "x-ui stop" }
+    /// Файл подписки качает сам сервер: ATS не пускает http с Mac, а порт подписки снаружи может быть закрыт
+    case fetch(RemoteURL)
+
+    /// В удалённый шелл попадают только фиксированные строки и адрес, уже проверенный `RemoteURL`
+    var line: String {
+        switch self {
+        case .startPanel: "x-ui start"
+        case .stopPanel: "x-ui stop"
+        case .fetch(let url): "curl -fsS --max-time 20 --max-filesize 10000000 --proto =http,https -- '\(url.value)'"
+        }
+    }
+
+    /// Файл идёт в stdout отдельно от сообщений ssh и curl
+    var separatesErrors: Bool {
+        if case .fetch = self { true } else { false }
+    }
+}
+
+/// Адрес для удалённой команды: только http(s) и символы, которые шелл не толкует внутри одинарных кавычек
+struct RemoteURL: Equatable {
+    let value: String
+
+    init?(_ url: URL) {
+        let s = url.absoluteString
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false,
+            s.range(of: "^[A-Za-z0-9:/._~%?=&+\\[\\]-]+$", options: .regularExpression) != nil
+        else { return nil }
+        value = s
+    }
 }
 
 struct PanelUpdateInfo: Equatable {

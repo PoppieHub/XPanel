@@ -254,7 +254,9 @@ final class Tunnel: ObservableObject {
                 "DISPLAY": ProcessInfo.processInfo.environment["DISPLAY"] ?? ":0",
             ]
         }
-        return await runTool("/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: 60, env: env)
+        return await runTool(
+            "/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: 60, env: env,
+            separateErrors: command.separatesErrors)
     }
 
     private func waitForPort(_ p: Process) {

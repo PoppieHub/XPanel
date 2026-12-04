@@ -168,16 +168,35 @@ extension PanelSession {
 }
 
 extension PanelSession {
-    struct DownloadError: LocalizedError {
-        let code: Int
-        var errorDescription: String? { L("errors.download \(code)") }
+    enum DownloadError: LocalizedError, Equatable {
+        case badAddress, refused, unreachable, noCurl
+        case failed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .badAddress: L("errors.download.badAddress")
+            case .refused: L("errors.download.refused")
+            case .unreachable: L("errors.download.unreachable")
+            case .noCurl: L("errors.download.noCurl")
+            case .failed(let details): L("errors.remote.failed \(details)")
+            }
+        }
     }
 
-    /// Файл подписки (JSON/Clash) отдаёт сервер подписок панели по публичному адресу, не через туннель
+    /// Файл подписки (JSON/Clash) качает сервер со своего публичного адреса, на Mac он приходит по SSH.
+    /// Напрямую с Mac нельзя: ATS не пускает http на внешний адрес, а порт подписки может быть закрыт снаружи.
+    /// Коды выхода — curl: 6/7/28 — нет соединения, 22 — ответ 4xx/5xx; 127 — нет curl.
     func downloadConfig(_ url: URL) async throws -> Data {
-        let (data, resp) = try await URLSession.shared.data(from: url)
-        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard code == 200, !data.isEmpty else { throw DownloadError(code: code) }
-        return data
+        guard let target = RemoteURL(url), let remote else { throw DownloadError.badAddress }
+        let r = await remote(.fetch(target))
+        switch r.code {
+        case 0 where !r.out.isEmpty: return Data(r.out.utf8)
+        case 0, 22: throw DownloadError.refused
+        case 6, 7, 28: throw DownloadError.unreachable
+        case 127: throw DownloadError.noCurl
+        default:
+            let details = (r.err.isEmpty ? r.out : r.err).trimmingCharacters(in: .whitespacesAndNewlines)
+            throw DownloadError.failed(String(details.suffix(300)))
+        }
     }
 }

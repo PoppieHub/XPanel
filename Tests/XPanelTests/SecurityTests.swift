@@ -23,6 +23,11 @@ func securityTests() async {
         check(!a.contains("-A") && !a.contains("-X"))
     }
     await test("команда на сервере: без проброса, строгая проверка ключа, фиксированная строка после цели") {
+        for bad in ["http://h/x'; rm -rf ~; '", "http://h/x$(id)", "file:///etc/passwd", "ftp://h/x"] {
+            check(URL(string: bad).flatMap(RemoteURL.init) == nil, "адрес не попадает в удалённый шелл: \(bad)")
+        }
+        checkEqual(URL(string: "http://h/x`id` b").flatMap(RemoteURL.init)?.value, "http://h/x%60id%60%20b", "кодируется до шелла")
+        check(RemoteURL(URL(string: "https://[2001:db8::1]:2096/clash/Ab-9_x?x=1")!) != nil)
         let a = Tunnel.execArguments(for: server(), command: .stopPanel)
         let pairs = Set(zip(a, a.dropFirst()).map { "\($0) \($1)" })
         check(!a.contains("-L") && !a.contains("-N"), "\(a)")

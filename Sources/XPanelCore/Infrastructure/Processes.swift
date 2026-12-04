@@ -1,18 +1,26 @@
 import Darwin
 import Foundation
 
-struct ProcResult { let code: Int32; let out: String }
+struct ProcResult {
+    let code: Int32
+    let out: String
+    /// Пусто, если stderr слит с out
+    var err = ""
+}
 
 /// Запуск утилиты без шелла: аргументы передаются массивом
-func runTool(_ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:]) async -> ProcResult {
+func runTool(
+    _ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:], separateErrors: Bool = false
+) async -> ProcResult {
     await Task.detached {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)
         p.arguments = args
         p.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
+        let errPipe = Pipe()
         p.standardOutput = pipe
-        p.standardError = pipe
+        p.standardError = separateErrors ? errPipe : pipe
         var env = ProcessInfo.processInfo.environment
         for k in ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"] { env.removeValue(forKey: k) }
         env.merge(extra) { _, new in new }
@@ -20,9 +28,12 @@ func runTool(_ path: String, _ args: [String], timeout: TimeInterval = 20, env e
         do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
         let deadline = DispatchTime.now() + timeout
         DispatchQueue.global().asyncAfter(deadline: deadline) { if p.isRunning { p.terminate() } }
+        let errors = separateErrors ? Task.detached { errPipe.fileHandleForReading.readDataToEndOfFile() } : nil
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        return ProcResult(code: p.terminationStatus, out: String(data: data, encoding: .utf8) ?? "")
+        let err = await errors?.value ?? Data()
+        return ProcResult(
+            code: p.terminationStatus, out: String(data: data, encoding: .utf8) ?? "", err: String(decoding: err, as: UTF8.self))
     }.value
 }
 

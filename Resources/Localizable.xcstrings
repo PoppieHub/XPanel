@@ -2694,18 +2694,66 @@
         }
       }
     },
-    "errors.download %lld": {
+    "errors.download.badAddress": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The panel didn't return the file (code %lld)."
+            "value": "The subscription file address contains unsupported characters. Check the subscription address in the panel settings."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Панель не отдала файл (код %lld)."
+            "value": "В адресе файла подписки есть недопустимые символы. Проверьте адрес подписки в настройках панели."
+          }
+        }
+      }
+    },
+    "errors.download.noCurl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "curl isn’t installed on the server. Install it with apt install curl."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На сервере нет curl. Установите его: apt install curl."
+          }
+        }
+      }
+    },
+    "errors.download.refused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The subscription server didn’t return the file. Check that the JSON or Clash subscription is turned on in the panel settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер подписок не отдал файл. Проверьте, что JSON- или Clash-подписка включена в настройках панели."
+          }
+        }
+      }
+    },
+    "errors.download.unreachable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The subscription server isn’t responding. Check the subscription address and port in the panel settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер подписок не отвечает. Проверьте адрес и порт подписки в настройках панели."
           }
         }
       }
