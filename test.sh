@@ -25,7 +25,11 @@ fi
 # Без этой проверки при ошибке компиляции запустился бы старый бинарник и показал «упало: 0»
 log="$(mktemp -t xpanel-tests-build)"
 if ! swift build --product xpanel-tests >"$log" 2>&1; then
-  grep -E "\.swift:[0-9]+:[0-9]+: .*error:" -A3 "$log" | sed 's/\x1b\[[0-9;]*m//g' || tail -30 "$log"
+  if grep -qE "\.swift:[0-9]+:[0-9]+: .*error:" "$log"; then
+    grep -E "\.swift:[0-9]+:[0-9]+: .*error:" -A3 "$log" | sed 's/\x1b\[[0-9;]*m//g'
+  else
+    tail -30 "$log" | sed 's/\x1b\[[0-9;]*m//g'
+  fi
   rm -f "$log"
   echo "Тесты не собрались." >&2
   exit 1
