@@ -15,6 +15,16 @@ enum FilePanels {
         return p.runModal() == .OK ? p.url : nil
     }
 
+    /// Выбор файла (например, ключа SSH): скрытые файлы видны, начинаем в указанной папке
+    static func chooseFile(in directory: URL) -> URL? {
+        let p = NSOpenPanel()
+        p.directoryURL = directory
+        p.showsHiddenFiles = true
+        p.canChooseFiles = true
+        p.canChooseDirectories = false
+        return p.runModal() == .OK ? p.url : nil
+    }
+
     static func chooseFolder(prompt: String) -> URL? {
         let p = NSOpenPanel()
         p.directoryURL = downloads
