@@ -7,64 +7,15 @@ struct OverviewView: View {
     @State private var width: CGFloat = 0
     @State private var ui = OverviewUI()
 
-    /// Только тревожный сигнал: когда Xray работает, состояние и так видно в карточке Xray
-    /// Плитки одним рядом, на узком окне 2×2 — без одинокой плитки в последнем ряду
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: L("overview.title"), subtitle: subtitle) {
-                if let s = session.status, !s.xrayRunning {
-                    Pill(text: s.xrayState == .unknown ? L("xray.pill.noData") : L("xray.pill.stopped"), color: Tone.danger)
-                }
-            }
+            PageHeader(title: L("overview.title"), subtitle: subtitle) { xrayAlarm }
             DSScroll {
                 if let s = session.status {
                     VStack(alignment: .leading, spacing: Space.gap) {
-                        LazyVGrid(
-                            columns: Array(repeating: GridItem(.flexible(), spacing: Space.gap), count: tileColumns(s)), spacing: Space.gap
-                        ) {
-                            Card {
-                                Ring(title: "CPU", value: s.cpu / 100, caption: s.cpuCores > 0 ? L("overview.cpu.cores \(s.cpuCores)") : "")
-                            }
-                            Card {
-                                Ring(
-                                    title: L("overview.memory"), value: ratio(s.memCur, s.memTotal),
-                                    caption: Fmt.pair(s.memCur, s.memTotal))
-                            }
-                            Card {
-                                Ring(
-                                    title: L("overview.disk"), value: ratio(s.diskCur, s.diskTotal),
-                                    caption: Fmt.pair(s.diskCur, s.diskTotal))
-                            }
-                            if s.swapTotal > 0 {
-                                Card {
-                                    Ring(
-                                        title: "Swap", value: ratio(s.swapCur, s.swapTotal),
-                                        caption: Fmt.pair(s.swapCur, s.swapTotal))
-                                }
-                            }
-                        }
+                        resourceTiles(s)
                         NetworkCard(session: session, status: s)
-                        let xray = XrayCard(session: session, status: s, ui: ui)
-                        let panel = PanelServiceCard(session: session, status: s, ui: ui)
-                        if width >= 900 {
-                            HStack(alignment: .top, spacing: Space.gap) {
-                                xray
-                                panel
-                                SystemCard(status: s)
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                        } else if width >= 600 {
-                            HStack(alignment: .top, spacing: Space.gap) {
-                                xray
-                                panel
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                            SystemCard(status: s)
-                        } else {
-                            xray
-                            panel
-                            SystemCard(status: s)
-                        }
+                        serviceCards(s)
                     }
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.width
@@ -76,6 +27,50 @@ struct OverviewView: View {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 300)
                 }
             }
+        }
+    }
+
+    /// Только тревожный сигнал: когда Xray работает, состояние и так видно в карточке Xray
+    @ViewBuilder private var xrayAlarm: some View {
+        if let s = session.status, !s.xrayRunning {
+            Pill(text: s.xrayState == .unknown ? L("xray.pill.noData") : L("xray.pill.stopped"), color: Tone.danger)
+        }
+    }
+
+    /// Плитки одним рядом, на узком окне 2×2 — без одинокой плитки в последнем ряду
+    private func resourceTiles(_ s: ServerStatus) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.gap), count: tileColumns(s)), spacing: Space.gap) {
+            Card { Ring(title: "CPU", value: s.cpu / 100, caption: s.cpuCores > 0 ? L("overview.cpu.cores \(s.cpuCores)") : "") }
+            Card { Ring(title: L("overview.memory"), value: ratio(s.memCur, s.memTotal), caption: Fmt.pair(s.memCur, s.memTotal)) }
+            Card { Ring(title: L("overview.disk"), value: ratio(s.diskCur, s.diskTotal), caption: Fmt.pair(s.diskCur, s.diskTotal)) }
+            if s.swapTotal > 0 {
+                Card { Ring(title: "Swap", value: ratio(s.swapCur, s.swapTotal), caption: Fmt.pair(s.swapCur, s.swapTotal)) }
+            }
+        }
+    }
+
+    /// Xray, 3x-ui и система: в ряд на широком окне, на среднем — две в ряд, на узком — столбиком
+    @ViewBuilder private func serviceCards(_ s: ServerStatus) -> some View {
+        let xray = XrayCard(session: session, status: s, ui: ui)
+        let panel = PanelServiceCard(session: session, status: s, ui: ui)
+        if width >= 900 {
+            HStack(alignment: .top, spacing: Space.gap) {
+                xray
+                panel
+                SystemCard(status: s)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else if width >= 600 {
+            HStack(alignment: .top, spacing: Space.gap) {
+                xray
+                panel
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            SystemCard(status: s)
+        } else {
+            xray
+            panel
+            SystemCard(status: s)
         }
     }
 
