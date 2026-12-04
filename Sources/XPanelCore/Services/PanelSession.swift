@@ -48,6 +48,8 @@ final class PanelSession {
     /// Команда на сервере по SSH (задаёт туннель)
     @ObservationIgnored var remote: ((RemoteCommand) async -> ProcResult)?
     @ObservationIgnored var previewUpdate: PanelUpdateInfo?
+    /// Демо: ссылки, которые отдала бы панель
+    @ObservationIgnored var previewLinks: [String: [String]]?
     /// Демо: журнал подключений как на свежей 3x-ui (access-лог выключен)
     @ObservationIgnored var previewAccessLogOff = false
     /// Действие, которое сейчас идёт: пока оно в наборе, его кнопка заблокирована, повтор игнорируется

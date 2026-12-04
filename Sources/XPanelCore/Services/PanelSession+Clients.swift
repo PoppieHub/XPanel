@@ -106,6 +106,7 @@ extension PanelSession {
     /// Ссылки собирает панель. Адрес в них она берёт из запроса, а он пришёл через туннель на 127.0.0.1 —
     /// поэтому передаём домен подписки и заменяем localhost адресом сервера.
     func links(for c: PanelClient) async -> [String] {
+        if let previewLinks { return previewLinks[c.email] ?? [] }
         guard !c.subId.isEmpty,
             let j = try? await api.call(
                 .get, "panel/api/clients/subLinks/\(encodePath(c.subId))", headers: ["X-Forwarded-Host": await publicLinkHost()])

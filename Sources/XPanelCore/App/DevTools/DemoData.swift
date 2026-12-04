@@ -79,6 +79,14 @@ extension PanelSession {
             cl("old-router", [3], 1e9, 10e9, -5, false),
         ]
         previewUpdate = PanelUpdateInfo(current: "3.4.1", latest: "3.11.0", available: true)
+        previewLinks = Dictionary(
+            uniqueKeysWithValues: clients.map { c in
+                let links = c.inboundIds.compactMap { id in inbounds.first { $0.id == id } }.map { ib in
+                    "\(ib.proto)://\(c.uuid)@203.0.113.24:\(ib.port)?type=\(ib.network)&security=\(ib.security)&pbk=demo&fp=chrome#\(ib.remark)-\(c.email)"
+                        .replacingOccurrences(of: " ", with: "%20")
+                }
+                return (c.email, links)
+            })
         remote = { _ in ProcResult(code: 0, out: "") }
         previewAccessLogOff = true
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == "overflow" {
