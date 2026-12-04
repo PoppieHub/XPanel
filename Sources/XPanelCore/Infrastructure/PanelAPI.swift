@@ -2,6 +2,10 @@ import Foundation
 import Synchronization
 
 /// HTTP-клиент панели. Ходит только на 127.0.0.1:<локальный порт туннеля>.
+enum HTTPMethod: String, Sendable {
+    case get = "GET", post = "POST"
+}
+
 final class PanelAPI: Sendable {
     enum Failure: LocalizedError, Equatable {
         case unauthorized
@@ -109,7 +113,7 @@ final class PanelAPI: Sendable {
     /// Тело `[String: Any]` не Sendable: сериализуем на стороне вызывающего, дальше уходит только Data
     @discardableResult
     nonisolated(nonsending) func call(
-        _ method: String, _ path: String, json: Any? = nil, form: [String: String]? = nil,
+        _ method: HTTPMethod, _ path: String, json: Any? = nil, form: [String: String]? = nil,
         headers: [String: String] = [:], retry: Bool = true
     ) async throws -> JSON {
         let body = try json.map { try JSONSerialization.data(withJSONObject: $0) }
@@ -117,17 +121,17 @@ final class PanelAPI: Sendable {
     }
 
     private func request(
-        _ method: String, _ path: String, body: Data?, form: [String: String]?, headers: [String: String], retry: Bool
+        _ method: HTTPMethod, _ path: String, body: Data?, form: [String: String]?, headers: [String: String], retry: Bool
     ) async throws -> JSON {
         guard let url = URL(string: path, relativeTo: base), url.host == "127.0.0.1" else { throw Failure.badResponse }
         var r = URLRequest(url: url)
-        r.httpMethod = method
+        r.httpMethod = method.rawValue
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         r.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
         let (bearer, csrf) = state.withLock { ($0.bearer, $0.csrf) }
         if let b = bearer { r.setValue("Bearer \(b)", forHTTPHeaderField: "Authorization") }
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
-        if method != "GET", let c = csrf { r.setValue(c, forHTTPHeaderField: "X-CSRF-Token") }
+        if method != .get, let c = csrf { r.setValue(c, forHTTPHeaderField: "X-CSRF-Token") }
         if let body {
             r.httpBody = body
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -153,7 +157,7 @@ final class PanelAPI: Sendable {
         }
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
 
-        if code == 403, retry, bearer == nil, method != "GET" {
+        if code == 403, retry, bearer == nil, method != .get {
             await refreshCSRF()
             return try await request(method, path, body: body, form: form, headers: headers, retry: false)
         }
@@ -179,23 +183,23 @@ final class PanelAPI: Sendable {
     func statusCode(_ path: String) async -> Int {
         let url = path.isEmpty ? base : (URL(string: path, relativeTo: base) ?? base)
         var r = URLRequest(url: url)
-        r.httpMethod = "GET"
+        r.httpMethod = HTTPMethod.get.rawValue
         guard let (_, resp) = try? await send(r) else { return 0 }
         return (resp as? HTTPURLResponse)?.statusCode ?? 0
     }
 
     func refreshCSRF() async {
-        if let t = try? await call("GET", "csrf-token", retry: false).string, !t.isEmpty { csrf = t }
+        if let t = try? await call(.get, "csrf-token", retry: false).string, !t.isEmpty { csrf = t }
     }
 
     func twoFactorEnabled() async -> Bool {
-        (try? await call("POST", "getTwoFactorEnable"))?.bool ?? false
+        (try? await call(.post, "getTwoFactorEnable"))?.bool ?? false
     }
 
     func login(user: String, password: String, otp: String?) async throws {
         var body: [String: String] = ["username": user, "password": password]
         if let otp, !otp.isEmpty { body["twoFactorCode"] = otp }
-        try await call("POST", "login", json: body, retry: false)
+        try await call(.post, "login", json: body, retry: false)
         await refreshCSRF()
     }
 }

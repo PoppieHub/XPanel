@@ -59,7 +59,7 @@ extension PanelSession {
                 try await updateClientFields(c, r.renewalFields(usedBytes: c.used))
                 let missing = targets.map(\.id).filter { !c.inboundIds.contains($0) }
                 if !missing.isEmpty {
-                    try await api.call("POST", "panel/api/clients/\(encodePath(c.email))/attach", json: ["inboundIds": missing])
+                    try await api.call(.post, "panel/api/clients/\(encodePath(c.email))/attach", json: ["inboundIds": missing])
                 }
                 try await resetTrafficRequest(c)
                 log(.success, L("service.issue.renewedByTariff \(n)"))
@@ -87,10 +87,10 @@ extension PanelSession {
             return ["client": client, "inboundIds": targets.map(\.id)]
         }
         do {
-            try await api.call("POST", "panel/api/clients/bulkCreate", json: items)
+            try await api.call(.post, "panel/api/clients/bulkCreate", json: items)
         } catch PanelAPI.Failure.notFound {
             for (n, item) in zip(names, items) {
-                do { try await api.call("POST", "panel/api/clients/add", json: item) } catch { failed[n] = error.localizedDescription }
+                do { try await api.call(.post, "panel/api/clients/add", json: item) } catch { failed[n] = error.localizedDescription }
             }
         }
         return (subIds, failed)
@@ -134,7 +134,7 @@ extension PanelSession {
 
 extension PanelSession {
     func loadSubscription() async -> SubscriptionSettings? {
-        guard let j = try? await api.call("POST", "panel/api/setting/all") else { return nil }
+        guard let j = try? await api.call(.post, "panel/api/setting/all") else { return nil }
         return SubscriptionSettings(j)
     }
 

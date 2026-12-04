@@ -50,13 +50,13 @@ extension PanelSession {
     static var updateWaitAttempts = 180
 
     func xrayVersions() async throws -> [String] {
-        try await api.call("GET", "panel/api/server/getXrayVersion").array.compactMap(\.string)
+        try await api.call(.get, "panel/api/server/getXrayVersion").array.compactMap(\.string)
     }
 
     func installXray(_ version: String) async {
         guard version.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil else { return }
         let ok = await perform(L("service.xray.installed \(version)"), key: .xray, reload: false) {
-            try await api.call("POST", "panel/api/server/installXray/\(version)")
+            try await api.call(.post, "panel/api/server/installXray/\(version)")
         }
         if ok { await refreshStatus() }
     }
@@ -64,7 +64,7 @@ extension PanelSession {
     /// nil — GitHub недоступен с сервера
     func panelUpdateInfo() async -> PanelUpdateInfo? {
         if let previewUpdate { return previewUpdate }
-        guard let j = try? await api.call("GET", "panel/api/server/getPanelUpdateInfo") else { return nil }
+        guard let j = try? await api.call(.get, "panel/api/server/getPanelUpdateInfo") else { return nil }
         return PanelUpdateInfo(current: j["currentVersion"].str, latest: j["latestVersion"].str, available: j["updateAvailable"].bool)
     }
 
@@ -73,7 +73,7 @@ extension PanelSession {
         defer { busy.remove(.panel) }
         let runId: String
         do {
-            runId = try await api.call("POST", "panel/api/server/updatePanel")["runId"].str
+            runId = try await api.call(.post, "panel/api/server/updatePanel")["runId"].str
         } catch {
             fail(L("service.panel.updateNotStarted \(error.localizedDescription)"))
             return
@@ -83,7 +83,7 @@ extension PanelSession {
         service = .updating
         for _ in 0..<Self.updateWaitAttempts {
             try? await Task.sleep(for: Self.serviceWaitInterval)
-            guard let j = try? await api.call("GET", "panel/api/server/getUpdateStatus"), j["runId"].str == runId else { continue }
+            guard let j = try? await api.call(.get, "panel/api/server/getUpdateStatus"), j["runId"].str == runId else { continue }
             switch j["state"].str {
             case "success":
                 await resume()
@@ -106,7 +106,7 @@ extension PanelSession {
         guard begin(.panel) else { return }
         defer { busy.remove(.panel) }
         do {
-            try await api.call("POST", "panel/api/setting/restartPanel")
+            try await api.call(.post, "panel/api/setting/restartPanel")
         } catch {
             fail(L("service.panel.restartFailed \(error.localizedDescription)"))
             return
@@ -189,7 +189,7 @@ extension PanelSession {
 
     private func waitForPanel() async -> Bool {
         for _ in 0..<Self.serviceWaitAttempts {
-            if (try? await api.call("GET", "panel/api/server/status")) != nil { return true }
+            if (try? await api.call(.get, "panel/api/server/status")) != nil { return true }
             try? await Task.sleep(for: Self.serviceWaitInterval)
         }
         return false

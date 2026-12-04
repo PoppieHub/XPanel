@@ -35,7 +35,7 @@ extension PanelSession {
         let ok = await perform(done, key: .xray, reload: false) {
             started = true
             xrayChange = change
-            try await api.call("POST", "panel/api/server/" + (running ? "restartXrayService" : "stopXrayService"))
+            try await api.call(.post, "panel/api/server/" + (running ? "restartXrayService" : "stopXrayService"))
             expectXray(running: running)
         }
         guard ok else {
@@ -69,7 +69,7 @@ extension PanelSession {
         let j: JSON
         do {
             j = try await api.call(
-                "POST", "panel/api/server/xraylogs/\(count)",
+                .post, "panel/api/server/xraylogs/\(count)",
                 form: ["filter": "", "showDirect": "true", "showBlocked": "true", "showProxy": "true"])
         } catch PanelAPI.Failure.notFound {
             throw Unsupported(errorDescription: L("errors.xrayLogsUnsupported"))
@@ -86,13 +86,13 @@ extension PanelSession {
     /// nil — конфигурацию прочитать не удалось.
     func xrayAccessLogEnabled() async -> Bool? {
         if previewAccessLogOff { return false }
-        guard let j = try? await api.call("GET", "panel/api/server/getConfigJson") else { return nil }
+        guard let j = try? await api.call(.get, "panel/api/server/getConfigJson") else { return nil }
         let access = j.unwrapped["log"]["access"].str.trimmingCharacters(in: .whitespaces)
         return !(access.isEmpty || access.lowercased() == "none")
     }
 
     func panelLogs(count: Int = 300) async throws -> [String] {
-        let j = try await api.call("POST", "panel/api/server/logs/\(count)", form: ["level": "info", "syslog": "false"])
+        let j = try await api.call(.post, "panel/api/server/logs/\(count)", form: ["level": "info", "syslog": "false"])
         return j.array.map { $0.string ?? $0["message"].str }.reversed()
     }
 

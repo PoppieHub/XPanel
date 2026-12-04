@@ -201,7 +201,7 @@ final class PanelSession {
     /// 2.x отвечает на пути 3.x «нет такого»: такую панель не поддерживаем
     private func isPanelV3() async throws -> Bool {
         do {
-            _ = try await api.call("GET", "panel/api/clients/list")
+            _ = try await api.call(.get, "panel/api/clients/list")
             return true
         } catch PanelAPI.Failure.notFound {
             return false
@@ -273,7 +273,7 @@ final class PanelSession {
 
     func refreshStatus() async {
         do {
-            let j = try await api.call("GET", "panel/api/server/status")
+            let j = try await api.call(.get, "panel/api/server/status")
             var s = ServerStatus(j)
             if let want = xrayExpectation {
                 if s.xrayRunning == want { xrayExpectation = nil } else { s.xrayState = want ? "running" : "stop" }
@@ -297,11 +297,11 @@ final class PanelSession {
 
     func refreshData(silent: Bool) async {
         do {
-            let list = try await api.call("GET", "panel/api/inbounds/list").array.map(Inbound.init)
+            let list = try await api.call(.get, "panel/api/inbounds/list").array.map(Inbound.init)
             inbounds = list
-            clients = try await api.call("GET", "panel/api/clients/list").array.map(PanelClient.fromV3)
-            if let o = try? await api.call("POST", "panel/api/clients/onlines") { onlines = Set(o.array.map(\.str)) }
-            if let lo = try? await api.call("POST", "panel/api/clients/lastOnline") { lastOnline = Self.parseLastOnline(lo) }
+            clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.fromV3)
+            if let o = try? await api.call(.post, "panel/api/clients/onlines") { onlines = Set(o.array.map(\.str)) }
+            if let lo = try? await api.call(.post, "panel/api/clients/lastOnline") { lastOnline = Self.parseLastOnline(lo) }
             loadedData = true
         } catch PanelAPI.Failure.unauthorized {
             handleExpired()

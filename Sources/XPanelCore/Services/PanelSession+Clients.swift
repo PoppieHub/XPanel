@@ -22,7 +22,7 @@ extension PanelSession {
             let c = newClientFields(
                 email: d.email, flow: targets.contains { $0.supportsFlow } ? d.flow : "", totalBytes: d.totalBytes,
                 expiry: d.expiryMs, limitIp: d.limitIp, comment: d.comment, enable: d.enable)
-            try await api.call("POST", "panel/api/clients/add", json: ["client": c, "inboundIds": targets.map(\.id)])
+            try await api.call(.post, "panel/api/clients/add", json: ["client": c, "inboundIds": targets.map(\.id)])
         }
     }
 
@@ -40,10 +40,10 @@ extension PanelSession {
             let old = Set(c.inboundIds)
             let add = d.inboundIds.subtracting(old), remove = old.subtracting(d.inboundIds)
             if !add.isEmpty {
-                try await api.call("POST", "panel/api/clients/\(encodePath(c.email))/attach", json: ["inboundIds": Array(add)])
+                try await api.call(.post, "panel/api/clients/\(encodePath(c.email))/attach", json: ["inboundIds": Array(add)])
             }
             if !remove.isEmpty {
-                try await api.call("POST", "panel/api/clients/\(encodePath(c.email))/detach", json: ["inboundIds": Array(remove)])
+                try await api.call(.post, "panel/api/clients/\(encodePath(c.email))/detach", json: ["inboundIds": Array(remove)])
             }
         }
     }
@@ -72,7 +72,7 @@ extension PanelSession {
     }
 
     func updateClientFields(_ c: PanelClient, _ fields: [String: Any]) async throws {
-        try await api.call("POST", "panel/api/clients/update/\(encodePath(c.email))", json: clientUpdateBody(c, fields))
+        try await api.call(.post, "panel/api/clients/update/\(encodePath(c.email))", json: clientUpdateBody(c, fields))
     }
 
     @discardableResult
@@ -93,13 +93,13 @@ extension PanelSession {
     }
 
     func resetTrafficRequest(_ c: PanelClient) async throws {
-        try await api.call("POST", "panel/api/clients/resetTraffic/\(encodePath(c.email))")
+        try await api.call(.post, "panel/api/clients/resetTraffic/\(encodePath(c.email))")
     }
 
     @discardableResult
     func delete(_ c: PanelClient) async -> Bool {
         await perform(L("service.client.deleted \(c.email)")) {
-            try await api.call("POST", "panel/api/clients/del/\(encodePath(c.email))")
+            try await api.call(.post, "panel/api/clients/del/\(encodePath(c.email))")
         }
     }
 
@@ -108,7 +108,7 @@ extension PanelSession {
     func links(for c: PanelClient) async -> [String] {
         guard !c.subId.isEmpty,
             let j = try? await api.call(
-                "GET", "panel/api/clients/subLinks/\(encodePath(c.subId))", headers: ["X-Forwarded-Host": await publicLinkHost()])
+                .get, "panel/api/clients/subLinks/\(encodePath(c.subId))", headers: ["X-Forwarded-Host": await publicLinkHost()])
         else { return [] }
         let all = j.array.map(\.str).filter { !$0.isEmpty }.map {
             ShareLink.replacingLoopbackHost($0, with: linkHostCache ?? shareHost)

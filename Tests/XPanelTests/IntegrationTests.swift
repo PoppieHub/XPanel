@@ -24,19 +24,19 @@ func integrationTests() async {
     }
     await test("статус сервера читается и разбирается") {
         let j: JSON
-        j = try await api.call("GET", "panel/api/server/status")
+        j = try await api.call(.get, "panel/api/server/status")
         let s = ServerStatus(j)
         check(s.memTotal > 0, "память: \(s.memTotal)")
         check(!s.xrayState.isEmpty, "состояние Xray пустое")
         print("      Xray \(s.xrayVersion), \(s.xrayState); 3x-ui \(s.panelVersion.isEmpty ? "?" : s.panelVersion)")
     }
     await test("инбаунды разбираются") {
-        let list = try await api.call("GET", "panel/api/inbounds/list").array.map(Inbound.init)
+        let list = try await api.call(.get, "panel/api/inbounds/list").array.map(Inbound.init)
         check(list.allSatisfy { $0.id > 0 && $0.port > 0 && !$0.proto.isEmpty })
         print("      инбаундов: \(list.count) (\(list.map { "\($0.proto)/\($0.network)/\($0.security)" }.joined(separator: ", ")))")
     }
     await test("клиенты разбираются") {
-        let clients = try await api.call("GET", "panel/api/clients/list").array.map(PanelClient.fromV3)
+        let clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.fromV3)
         check(clients.allSatisfy { !$0.email.isEmpty })
         print("      клиентов: \(clients.count)")
     }

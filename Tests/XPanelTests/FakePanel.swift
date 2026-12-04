@@ -2,6 +2,7 @@ import Foundation
 
 @MainActor
 final class FakePanel {
+    /// false — старая 3x-ui 2.x: вход есть, путей 3.x нет (404)
     let v3: Bool
     var token: String?
     var user = "admin", pass = "secret"
@@ -116,9 +117,8 @@ final class FakePanel {
         }
         if p == "getTwoFactorEnable" { return MockURL.ok(twoFactor) }
         if p == "login" {
-            var u = r.json["username"] as? String, pw = r.json["password"] as? String
-            var code = r.json["twoFactorCode"] as? String
-            if u == nil { u = r.form["username"]; pw = r.form["password"]; code = r.form["twoFactorCode"] }
+            let u = r.json["username"] as? String, pw = r.json["password"] as? String
+            let code = r.json["twoFactorCode"] as? String
             guard u == user, pw == pass else { return MockURL.fail("Wrong username or password") }
             if twoFactor && code != otp { return MockURL.fail("Invalid 2FA code") }
             loggedIn = true
@@ -127,37 +127,38 @@ final class FakePanel {
         if p == "csrf-token" { return authorized(r) ? MockURL.ok(csrf) : MockURL.status(401) }
 
         guard authorized(r) else { return MockURL.status(401, "{}", type: "application/json") }
-        if v3, requireCSRF, r.method == "POST", r.headers["Authorization"] == nil, r.headers["X-CSRF-Token"] != csrf {
+        guard v3 else { return MockURL.status(404) }
+        if requireCSRF, r.method == "POST", r.headers["Authorization"] == nil, r.headers["X-CSRF-Token"] != csrf {
             return MockURL.status(403, "{}", type: "application/json")
         }
-        if (p == "panel/api/server/status" || p == "server/status"), panelDown > 0 {
+        if p == "panel/api/server/status", panelDown > 0 {
             panelDown -= 1
             return MockURL.status(502)
         }
-        if r.method == "POST", p.hasPrefix("panel/api/server/installXray/") || p.hasPrefix("server/installXray/") {
+        if r.method == "POST", p.hasPrefix("panel/api/server/installXray/") {
             installedXray = String(p.split(separator: "/").last ?? "")
             return MockURL.ok()
         }
         switch (r.method, p) {
-        case ("GET", "panel/api/server/getXrayVersion") where v3, ("POST", "server/getXrayVersion") where !v3:
+        case ("GET", "panel/api/server/getXrayVersion"):
             return MockURL.ok(["v26.3.27", "v25.10.31"])
-        case ("POST", "panel/api/setting/restartPanel") where v3, ("POST", "panel/setting/restartPanel") where !v3:
+        case ("POST", "panel/api/setting/restartPanel"):
             panelDown = 2
             return MockURL.ok()
-        case ("GET", "panel/api/server/getPanelUpdateInfo") where v3:
+        case ("GET", "panel/api/server/getPanelUpdateInfo"):
             return MockURL.ok(["channel": "stable", "currentVersion": "3.4.1", "latestVersion": "3.11.0", "updateAvailable": true])
-        case ("POST", "panel/api/server/updatePanel") where v3:
+        case ("POST", "panel/api/server/updatePanel"):
             panelDown = 1
             return MockURL.ok(["runId": "42"])
-        case ("GET", "panel/api/server/getUpdateStatus") where v3:
+        case ("GET", "panel/api/server/getUpdateStatus"):
             if pendingUpdateReads > 0 { pendingUpdateReads -= 1; return MockURL.ok(["runId": "42", "state": "pending"]) }
             return MockURL.ok(["runId": "42", "state": updateResult, "exitCode": updateResult == "success" ? 0 : 1])
         default: break
         }
-        return v3 ? routeV3(r) : routeV2(r)
+        return route(r)
     }
 
-    private func routeV3(_ r: MockURL.Req) -> MockURL.Resp {
+    private func route(_ r: MockURL.Req) -> MockURL.Resp {
         let p = r.path
         switch (r.method, p) {
         case ("GET", "panel/api/server/status"):
@@ -259,6 +260,4 @@ final class FakePanel {
         return MockURL.status(404)
     }
 
-    /// 3x-ui 2.x: путей 3.x у неё нет
-    private func routeV2(_: MockURL.Req) -> MockURL.Resp { MockURL.status(404) }
 }

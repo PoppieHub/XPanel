@@ -8,9 +8,9 @@ extension PanelSession {
             enabled ? L("service.inbound.enabled \(ib.title)") : L("service.inbound.disabled \(ib.title)"), key: .inbound(ib.id)
         ) {
             do {
-                try await api.call("POST", "panel/api/inbounds/setEnable/\(ib.id)", json: ["enable": enabled])
+                try await api.call(.post, "panel/api/inbounds/setEnable/\(ib.id)", json: ["enable": enabled])
             } catch PanelAPI.Failure.notFound {
-                try await api.call("POST", "panel/api/inbounds/update/\(ib.id)", json: ib.updatePayload(enable: enabled))
+                try await api.call(.post, "panel/api/inbounds/update/\(ib.id)", json: ib.updatePayload(enable: enabled))
             }
         }
         if !ok { patchInbound(ib.id) { $0.enable = ib.enable } }
@@ -18,13 +18,13 @@ extension PanelSession {
 
     func resetTraffic(_ ib: Inbound) async {
         await perform(L("service.inbound.trafficReset \(ib.title)")) {
-            try await api.call("POST", "panel/api/inbounds/\(ib.id)/resetTraffic")
+            try await api.call(.post, "panel/api/inbounds/\(ib.id)/resetTraffic")
         }
     }
 
     func delete(_ ib: Inbound) async {
         await perform(L("service.inbound.deleted \(ib.title)")) {
-            try await api.call("POST", "panel/api/inbounds/del/\(ib.id)")
+            try await api.call(.post, "panel/api/inbounds/del/\(ib.id)")
         }
     }
 
@@ -39,7 +39,7 @@ extension PanelSession {
                 "settings": jsonString(settings), "streamSettings": jsonString(d.streamJSON ?? [:]),
                 "sniffing": jsonString(d.sniffingJSON ?? [:]),
             ]
-            try await api.call("POST", "panel/api/inbounds/add", json: payload)
+            try await api.call(.post, "panel/api/inbounds/add", json: payload)
         }
     }
 
@@ -63,7 +63,7 @@ extension PanelSession {
             payload["settings"] = jsonString(settings)
             payload["streamSettings"] = jsonString(d.streamJSON ?? [:])
             payload["sniffing"] = jsonString(d.sniffingJSON ?? [:])
-            try await api.call("POST", "panel/api/inbounds/update/\(ib.id)", json: payload)
+            try await api.call(.post, "panel/api/inbounds/update/\(ib.id)", json: payload)
         }
     }
 }
