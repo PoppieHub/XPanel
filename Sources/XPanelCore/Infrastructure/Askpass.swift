@@ -28,6 +28,26 @@ enum AskpassChannel {
     }
 }
 
+extension AskpassChannel {
+    private static let variables = ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"]
+
+    /// Окружение дочернего ssh: свои переменные askpass из окружения XPanel убираем, чтобы ssh не подхватил чужой канал
+    static func processEnvironment(adding extra: [String: String]) -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        for k in variables { env.removeValue(forKey: k) }
+        return env.merging(extra) { _, new in new }
+    }
+
+    /// Переменные, с которыми ssh спрашивает пароль у этого же бинарника. nil — пароля нет или канал не создать.
+    static func environment(password: String) -> [String: String]? {
+        guard !password.isEmpty, let exe = Bundle.main.executablePath, let fifo = make(secret: password) else { return nil }
+        return [
+            "SSH_ASKPASS": exe, "SSH_ASKPASS_REQUIRE": "force", "XPANEL_ASKPASS_FIFO": fifo,
+            "DISPLAY": ProcessInfo.processInfo.environment["DISPLAY"] ?? ":0",
+        ]
+    }
+}
+
 /// Режим SSH_ASKPASS: тот же бинарник читает пароль из одноразового FIFO (AskpassChannel).
 enum Askpass {
     /// Отвечаем только на запрос пароля, никаких "yes/no" о ключах хоста

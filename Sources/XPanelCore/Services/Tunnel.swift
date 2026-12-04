@@ -152,28 +152,12 @@ final class Tunnel {
 
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        let args = Self.sshArguments(for: server)
-        var env = ProcessInfo.processInfo.environment
-        for k in ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"] { env.removeValue(forKey: k) }
-
-        switch server.authMethod {
-        case .key:
-            break
-        case .password:
-            guard let pass = Secrets.get(account: server.sshSecretAccount), !pass.isEmpty,
-                let exe = Bundle.main.executablePath, let fifo = AskpassChannel.make(secret: pass)
-            else {
-                fail(L("ssh.noPassword"), transient: false)
-                return
-            }
-            env["SSH_ASKPASS"] = exe
-            env["SSH_ASKPASS_REQUIRE"] = "force"
-            env["XPANEL_ASKPASS_FIFO"] = fifo
-            env["DISPLAY"] = env["DISPLAY"] ?? ":0"
+        guard let auth = authEnvironment() else {
+            fail(L("ssh.noPassword"), transient: false)
+            return
         }
-
-        p.arguments = args
-        p.environment = env
+        p.arguments = Self.sshArguments(for: server)
+        p.environment = AskpassChannel.processEnvironment(adding: auth)
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
         let errPipe = Pipe()
@@ -242,21 +226,16 @@ final class Tunnel {
         return args
     }
 
+    /// Пустое окружение для входа по ключу; nil — вход по паролю, но пароль не сохранён
+    private func authEnvironment() -> [String: String]? {
+        guard server.authMethod == .password else { return [:] }
+        return AskpassChannel.environment(password: Secrets.get(account: server.sshSecretAccount) ?? "")
+    }
+
     func runRemote(_ command: RemoteCommand) async -> ProcResult {
-        var env: [String: String] = [:]
-        if server.authMethod == .password {
-            guard let pass = Secrets.get(account: server.sshSecretAccount), !pass.isEmpty,
-                let exe = Bundle.main.executablePath, let fifo = AskpassChannel.make(secret: pass)
-            else {
-                return ProcResult(code: -1, out: L("ssh.noPassword"))
-            }
-            env = [
-                "SSH_ASKPASS": exe, "SSH_ASKPASS_REQUIRE": "force", "XPANEL_ASKPASS_FIFO": fifo,
-                "DISPLAY": ProcessInfo.processInfo.environment["DISPLAY"] ?? ":0",
-            ]
-        }
+        guard let auth = authEnvironment() else { return ProcResult(code: -1, out: L("ssh.noPassword")) }
         return await runTool(
-            "/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: 60, env: env,
+            "/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: 60, env: auth,
             separateErrors: command.separatesErrors)
     }
 

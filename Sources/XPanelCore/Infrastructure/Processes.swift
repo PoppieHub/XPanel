@@ -31,10 +31,7 @@ private func runToolBlocking(
     let errPipe = Pipe()
     p.standardOutput = pipe
     p.standardError = separateErrors ? errPipe : pipe
-    var env = ProcessInfo.processInfo.environment
-    for k in ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "XPANEL_ASKPASS_ID", "XPANEL_ASKPASS_FIFO"] { env.removeValue(forKey: k) }
-    env.merge(extra) { _, new in new }
-    p.environment = env
+    p.environment = AskpassChannel.processEnvironment(adding: extra)
     do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if p.isRunning { p.terminate() } }
     let errors = Locked(Data())
