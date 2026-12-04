@@ -6,7 +6,7 @@ enum ServiceState: Equatable {
 
 enum RemoteCommand: Equatable {
     case startPanel, stopPanel
-    /// Файл подписки качает сам сервер: ATS не пускает http с Mac, а порт подписки снаружи может быть закрыт
+    /// Файл подписки: см. `downloadConfig`
     case fetch(RemoteURL)
 
     /// В удалённый шелл попадают только фиксированные строки и адрес, уже проверенный `RemoteURL`

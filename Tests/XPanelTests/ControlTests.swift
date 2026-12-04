@@ -180,7 +180,6 @@ nonisolated func controlClient(_ path: String, _ line: String) throws -> String 
     guard ok == 0 else { throw ControlSocket.Failure(errorDescription: "connect \(errno)") }
     let out = Array((line + "\n").utf8)
     _ = write(fd, out, out.count)
-    // Как nc: запрос отправлен и запись закрыта — ответ всё равно должен прийти
     shutdown(fd, SHUT_WR)
     var buf = [UInt8](repeating: 0, count: 65_536)
     var got = [UInt8]()

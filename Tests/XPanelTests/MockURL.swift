@@ -6,7 +6,8 @@ final class MockURL: URLProtocol {
     struct Req {
         let method: String
         let url: URL
-        let path: String  // относительно базового пути панели
+        /// Относительно базового пути панели
+        let path: String
         let headers: [String: String]
         let body: Data?
         var json: [String: Any] { jsonObject(body) }

@@ -217,7 +217,7 @@ final class FakePanel {
             let sub = String(p.dropFirst("panel/api/clients/subLinks/".count))
             guard let c = clientsV3.first(where: { $0["subId"] as? String == sub }) else { return MockURL.ok([String]()) }
             let email = c["email"] as? String ?? ""
-            // Адрес в ссылке — из запроса: через туннель это localhost, если не передан X-Forwarded-Host
+            /// Адрес в ссылке — из запроса: через туннель это localhost, если не передан X-Forwarded-Host
             let host = r.headers["X-Forwarded-Host"] ?? "localhost"
             let links = ((c["inboundIds"] as? [Int]) ?? []).map { id -> String in
                 id == 3
@@ -236,7 +236,6 @@ final class FakePanel {
         if r.method == "POST", p.hasPrefix("panel/api/inbounds/update/") { return MockURL.ok() }
         if r.method == "POST", p.hasPrefix("panel/api/inbounds/del/") { return MockURL.ok() }
         if r.method == "POST", p.hasPrefix("panel/api/clients/update/") {
-            // Как 3x-ui 3.11: клиент заменяется целиком, непереданное обнуляется; ключи протоколов остаются
             let email = String(p.dropFirst("panel/api/clients/update/".count)).removingPercentEncoding ?? ""
             guard let i = clientsV3.firstIndex(where: { $0["email"] as? String == email }) else { return MockURL.fail("not found") }
             let b = r.json
@@ -256,7 +255,7 @@ final class FakePanel {
             if !keepDeletedClients { clientsV3.removeAll { $0["email"] as? String == email } }
             return MockURL.ok()
         }
-        if r.method == "POST", p.hasPrefix("panel/api/clients/") { return MockURL.ok() }  // attach/detach/resetTraffic
+        if r.method == "POST", p.hasPrefix("panel/api/clients/") { return MockURL.ok() }
         return MockURL.status(404)
     }
 

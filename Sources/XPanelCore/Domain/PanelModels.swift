@@ -84,7 +84,7 @@ struct Inbound: Identifiable, Equatable {
     var supportsFlow: Bool { proto == "vless" && network == "tcp" && (security == "reality" || security == "tls") }
     var hasClients: Bool { ["vless", "vmess", "trojan", "shadowsocks", "hysteria", "hysteria2", "tuic"].contains(proto) }
 
-    /// Тело для /update в формате 2.x (вложенные объекты строками)
+    /// Тело inbounds/update: вложенные объекты строками, как их хранит панель
     func updatePayload(enable: Bool? = nil) -> [String: Any] {
         var d = (raw.any as? [String: Any]) ?? [:]
         d.removeValue(forKey: "clientStats")
@@ -110,7 +110,7 @@ struct PanelClient: Identifiable, Equatable {
     var inboundIds: [Int]
     var up: Int64
     var down: Int64
-    /// Исходный объект клиента из settings (нужен для 2.x)
+    /// Клиент, как его отдала панель: основа тела clients/update
     var raw: JSON
 
     var used: Int64 { up + down }
@@ -120,12 +120,14 @@ struct PanelClient: Identifiable, Equatable {
     var isDepleted: Bool { totalBytes > 0 && used >= totalBytes }
     /// Отложенный старт: срок считается с первого подключения
     var delayedDays: Int? { expiryTime < 0 ? Int(-expiryTime / 86_400_000) : nil }
+}
 
-    /// 3.x: /panel/api/clients/list
-    static func fromV3(_ j: JSON) -> PanelClient {
-        PanelClient(
+extension PanelClient {
+    /// Клиент из clients/list
+    init(_ j: JSON) {
+        self.init(
             email: j["email"].str,
-            uuid: j["uuid"].string ?? (j["id"].string.flatMap { $0.count > 30 ? $0 : nil } ?? ""),
+            uuid: j["uuid"].str,
             subId: j["subId"].str,
             enable: j["enable"].isNull ? true : j["enable"].bool,
             totalBytes: j["totalGB"].int64,

@@ -118,7 +118,7 @@ extension View {
 @Observable
 @MainActor
 final class DSFocus {
-    @MainActor static let shared = DSFocus()
+    static let shared = DSFocus()
     private(set) var searchTick = 0
     func requestSearch() { searchTick += 1 }
 }

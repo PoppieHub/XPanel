@@ -44,7 +44,6 @@ struct SidePanelHost<Item, Main: View, Panel: View>: View {
     }
 }
 
-/// Шапка боковой панели: заголовок, пояснение и кнопка закрытия
 struct SidePanelHeader: View {
     @Environment(ThemeStore.self) var theme
     let title: String
@@ -70,7 +69,6 @@ struct SidePanelHeader: View {
     }
 }
 
-/// Подвал боковой панели: действия, над ними разделительная линия
 struct SidePanelFooter<Content: View>: View {
     @Environment(ThemeStore.self) private var theme
     @ViewBuilder var content: Content

@@ -1,7 +1,5 @@
 import Foundation
 
-/// Аргументы и окружение ssh. Правила безопасности (CLAUDE.md): только массив аргументов, цель после «--»,
-/// строгая проверка ключа хоста, без проброса агента и X11, пароль — через askpass.
 extension Tunnel {
     /// Без шелла; цель после «--», чтобы хост не мог стать опцией ssh.
     static func sshArguments(for server: Server) -> [String] {

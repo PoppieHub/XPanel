@@ -49,7 +49,7 @@ extension PanelSession {
         return targets
     }
 
-    /// Существующий клиент продлевается по тарифу: срок и лимиты, сброс трафика, в 3.x — недостающие инбаунды.
+    /// Существующий клиент продлевается по тарифу: срок и лимиты, сброс трафика, недостающие инбаунды.
     /// Возвращает ошибки по именам.
     private func renewByTariff(_ names: [String], _ r: IssueRequest, targets: [Inbound]) async -> [String: String] {
         var failed: [String: String] = [:]

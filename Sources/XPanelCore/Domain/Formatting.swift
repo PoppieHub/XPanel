@@ -73,7 +73,7 @@ extension Fmt {
         return f
     }()
 
-    /// 3.x отдаёт время журнала в UTC (ISO 8601), показываем в местном; другое — как пришло
+    /// Панель отдаёт время журнала в UTC (ISO 8601), показываем в местном; другое — как пришло
     static func logTime(_ s: String) -> String {
         guard let d = (try? Date(s, strategy: .iso8601)) ?? (try? isoFrac.parse(s)) else { return s }
         return logOut.string(from: d)

@@ -58,8 +58,7 @@ struct FailureView: View {
     var onRetry: () -> Void
     var onEdit: () -> Void
 
-    /// Сырой ответ ssh показываем, только если в нём есть что-то сверх объяснения
-    /// Ошибку не распознали (заголовок как у пустого лога) или в ответе несколько строк
+    /// Сырой ответ ssh — только если в нём есть что-то сверх объяснения: ошибку не распознали или строк несколько
     private var showRaw: Bool {
         let e = SSHError.explain(message)
         return (!message.isEmpty && e.title == SSHError.explain("").title) || message.contains("\n")

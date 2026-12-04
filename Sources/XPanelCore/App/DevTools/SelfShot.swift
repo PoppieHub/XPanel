@@ -20,7 +20,6 @@ enum SelfShot {
 
     /// Хук панели клиентов пересоздаётся на каждом шаге: иначе шаг зависит от предыдущего
     /// (с XPANEL_SELFSHOT_ONLY панель не открывалась). Поповер — отдельное окно, его снимаем рядом.
-    @MainActor
     static func run(ui: UIState, store: ServerStore, tunnels: TunnelManager) {
         guard let dir else { return }
         DSScrollState.alwaysShowThumb = true

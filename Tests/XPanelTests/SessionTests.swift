@@ -377,7 +377,6 @@ func sessionTests() async {
         checkEqual(Presets.parseTraffic("45"), 45); checkEqual(Presets.parseTraffic("1 ТБ"), 1024)
         checkEqual(Presets.parseTraffic("2,5 гб"), 2.5); checkEqual(Presets.parseTraffic("без лимита"), 0)
         check(Presets.parseTraffic("много") == nil)
-        // Оба языка понимаются при любом языке интерфейса
         checkEqual(Presets.parseTraffic("1 TB"), 1024); checkEqual(Presets.parseTraffic("unlimited"), 0)
         checkEqual(Presets.parseDays("2 мес"), 60); checkEqual(Presets.parseDays("2 months"), 60)
         checkEqual(Presets.parseDays("1 год"), 365); checkEqual(Presets.parseDays("1 year"), 365)

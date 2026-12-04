@@ -113,7 +113,6 @@ extension View {
 
 @MainActor
 enum Dialog {
-    @MainActor
     static func confirm(
         _ title: String, _ message: String, action: String, destructive: Bool = true,
         then: @escaping () -> Void
@@ -124,7 +123,6 @@ enum Dialog {
     }
 
     /// Для запросов извне, которые ждут решения человека: false — отказ или окно закрыли
-    @MainActor
     static func ask(_ title: String, _ message: String, action: String) async -> Bool {
         await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             ConfirmCenter.shared.ask(

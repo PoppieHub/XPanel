@@ -7,7 +7,6 @@ final class ClientEditorModel {
     var d: ClientDraft
     var busy = false
     let isNew: Bool
-    @MainActor
     init(_ c: PanelClient?, defaultInbound: Int?, session: PanelSession) {
         isNew = c == nil
         if let c {
@@ -20,7 +19,6 @@ final class ClientEditorModel {
     }
 
     /// У существующего клиента flow — его настоящая настройка, её меняет только пользователь
-    @MainActor
     func inboundsChanged(_ session: PanelSession) {
         if isNew { d.flow = session.inheritedFlow(for: d.inboundIds) }
     }

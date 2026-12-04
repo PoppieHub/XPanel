@@ -36,7 +36,7 @@ func integrationTests() async {
         print("      инбаундов: \(list.count) (\(list.map { "\($0.proto)/\($0.network)/\($0.security)" }.joined(separator: ", ")))")
     }
     await test("клиенты разбираются") {
-        let clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.fromV3)
+        let clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.init)
         check(clients.allSatisfy { !$0.email.isEmpty })
         print("      клиентов: \(clients.count)")
     }

@@ -193,7 +193,7 @@ final class PanelSession {
         do {
             let list = try await api.call(.get, "panel/api/inbounds/list").array.map(Inbound.init)
             inbounds = list
-            clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.fromV3)
+            clients = try await api.call(.get, "panel/api/clients/list").array.map(PanelClient.init)
             if let o = try? await api.call(.post, "panel/api/clients/onlines") { onlines = Set(o.array.map(\.str)) }
             if let lo = try? await api.call(.post, "panel/api/clients/lastOnline") { lastOnline = Self.parseLastOnline(lo) }
             loadedData = true
@@ -232,7 +232,6 @@ final class PanelSession {
 
     func show(_ error: Error) { show(error.localizedDescription, error: true) }
 
-    /// key — действие, которое нельзя запустить повторно, пока оно идёт (кнопка блокируется по isBusy)
     @discardableResult
     func perform(_ done: String, key: BusyKey? = nil, reload: Bool = true, _ op: () async throws -> Void) async -> Bool {
         if let key {

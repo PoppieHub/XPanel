@@ -124,7 +124,6 @@ func tariffTests() async {
         checkEqual((b["totalGB"] as? NSNumber)?.int64Value, 10_737_418_240 + 50 * 1_073_741_824)
         check(((b["expiryTime"] as? NSNumber)?.int64Value ?? 0) > Int64(Date().timeIntervalSince1970 * 1000) + 29 * 86_400_000)
         check(b["uuid"] == nil && b["password"] == nil && b["id"] == nil, "ключи протоколов не передаём")
-        // 3x-ui 3.11 заменяет клиента целиком: без полного тела клиент отключался и терял лимиты
         let after = fake.clientsV3[0]
         checkEqual(after["enable"] as? Bool, true)
         checkEqual(after["limitIp"] as? Int, 2)
@@ -158,7 +157,7 @@ func tariffTests() async {
         checkEqual(Set(r.problems().keys), [1, 2, 3])
     }
     await test("тариф «с первого подключения» к ещё не подключавшемуся: срок отложен, клиент включён") {
-        let c = PanelClient.fromV3(
+        let c = PanelClient(
             JSON.parse(Data(#"{"email":"bob","enable":false,"totalGB":0,"expiryTime":0,"traffic":{"up":0,"down":0}}"#.utf8))!)
         let t = Tariff(name: "Пробный", inboundIds: [1], limitGB: 10, days: 7, startOnFirstUse: true, limitIp: 1)
         let d = Renewal.apply(t, to: c)

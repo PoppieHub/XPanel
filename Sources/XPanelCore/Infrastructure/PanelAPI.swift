@@ -1,11 +1,11 @@
 import Foundation
 import Synchronization
 
-/// HTTP-клиент панели. Ходит только на 127.0.0.1:<локальный порт туннеля>.
 enum HTTPMethod: String, Sendable {
     case get = "GET", post = "POST"
 }
 
+/// HTTP-клиент панели. Ходит только на 127.0.0.1:<локальный порт туннеля>.
 final class PanelAPI: Sendable {
     enum Failure: LocalizedError, Equatable {
         case unauthorized

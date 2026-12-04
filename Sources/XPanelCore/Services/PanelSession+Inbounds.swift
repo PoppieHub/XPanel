@@ -50,7 +50,7 @@ extension PanelSession {
         return d
     }
 
-    /// В 2.x update перезаписывает settings целиком
+    /// update перезаписывает settings целиком: клиентов возвращаем как были
     func updateInbound(_ ib: Inbound, _ d: InboundDraft) async -> Bool {
         if let err = InboundBuilder.validate(d) { show(err, error: true); return false }
         return await perform(L("service.inbound.updated \(d.remark)")) {

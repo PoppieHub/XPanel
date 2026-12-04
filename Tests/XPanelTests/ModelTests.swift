@@ -186,7 +186,7 @@ func modelTests() async {
         checkEqual(JSON.parse(Data((p["settings"] as! String).utf8))?["clients"][0]["email"].str, "anna")
     }
     await test("клиенты 3.x") {
-        let c = PanelClient.fromV3(JSON.parse(jsonData(FakePanel(v3: true).clientsV3[0]))!)
+        let c = PanelClient(JSON.parse(jsonData(FakePanel(v3: true).clientsV3[0]))!)
         checkEqual(c.email, "anna"); checkEqual(c.uuid, "11111111-1111-1111-1111-111111111111")
         checkEqual(c.inboundIds, [1]); checkEqual(c.used, 300); checkEqual(c.limitIp, 2)
         check(abs(c.progress - 300.0 / 10_737_418_240) < 1e-12)

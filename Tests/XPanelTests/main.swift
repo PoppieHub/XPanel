@@ -2,7 +2,7 @@ import Foundation
 
 @testable import XPanelCore
 
-// Песочница: никаких настоящих серверов, паролей и журналов пользователя
+/// Песочница: никаких настоящих серверов, паролей и журналов пользователя
 let sandbox = tempDir("sandbox")
 AppPaths.support = sandbox
 Secrets.memoryOnly = true
