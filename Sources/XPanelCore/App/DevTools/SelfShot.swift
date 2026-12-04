@@ -71,6 +71,7 @@ enum SelfShot {
             steps.append(("generator", .panel(s.id))); steps.append(("combo", .panel(s.id))); steps.append(("logs", .panel(s.id)));
             steps.append(("exposed", .panel(s.id))); steps.append(("stopped", .panel(s.id))); steps.append(("starting", .panel(s.id)))
             steps.append(("login", .panel(s.id)))
+            steps.append(("too-old", .panel(s.id)))
             if store.servers.count > 1 { steps.append(("events-empty", .events(store.servers[1].id))) }
             steps.append(("symbols", .serverSettings(s.id)))
         }
@@ -125,7 +126,9 @@ enum SelfShot {
                 let name = steps[i].0
                 p.service = name.hasPrefix("stopped") || name.hasPrefix("starting") ? .stopped : .running
                 if name.hasPrefix("starting") { p.busy.insert(.panel) } else { p.busy.remove(.panel) }
-                p.phase = name.hasPrefix("login") ? .needsCredentials("Неверный логин или пароль") : .ready
+                p.phase =
+                    name.hasPrefix("login")
+                    ? .needsCredentials("Неверный логин или пароль") : name.hasPrefix("too-old") ? .failed(L("errors.panelTooOld")) : .ready
             }
             if steps[i].0.hasPrefix("generator") { pending = "generator" }
             if steps[i].0.hasPrefix("panel") || steps[i].0.hasPrefix("start"), let s = store.servers.first {
