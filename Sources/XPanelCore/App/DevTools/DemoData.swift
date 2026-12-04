@@ -68,7 +68,7 @@ extension PanelSession {
         func cl(_ e: String, _ ids: [Int], _ used: Double, _ total: Double, _ days: Int?, _ en: Bool, _ comment: String = "") -> PanelClient
         {
             PanelClient(
-                email: e, uuid: UUID().uuidString.lowercased(), password: "", subId: "", enable: en,
+                email: e, uuid: UUID().uuidString.lowercased(), subId: "", enable: en,
                 totalBytes: Int64(total), expiryTime: days.map { Int64((Date().timeIntervalSince1970 + Double($0) * 86400) * 1000) } ?? 0,
                 limitIp: 2, comment: comment, flow: "xtls-rprx-vision", inboundIds: ids,
                 up: Int64(used * 0.1), down: Int64(used * 0.9), raw: .null)

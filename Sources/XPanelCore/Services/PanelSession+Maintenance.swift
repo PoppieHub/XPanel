@@ -49,24 +49,22 @@ extension PanelSession {
     /// Обновление ставит пакеты и качает релиз — до 6 минут
     static var updateWaitAttempts = 180
 
-    private var serverMethod: String { serverPrefix == "server/" ? "POST" : "GET" }
-
     func xrayVersions() async throws -> [String] {
-        try await api.call(serverMethod, serverPrefix + "getXrayVersion").array.compactMap(\.string)
+        try await api.call("GET", "panel/api/server/getXrayVersion").array.compactMap(\.string)
     }
 
     func installXray(_ version: String) async {
         guard version.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil else { return }
         let ok = await perform(L("service.xray.installed \(version)"), key: .xray, reload: false) {
-            try await api.call("POST", serverPrefix + "installXray/\(version)")
+            try await api.call("POST", "panel/api/server/installXray/\(version)")
         }
         if ok { await refreshStatus() }
     }
 
-    /// nil — панель не умеет проверять обновления (2.x) или GitHub недоступен с сервера
+    /// nil — GitHub недоступен с сервера
     func panelUpdateInfo() async -> PanelUpdateInfo? {
         if let previewUpdate { return previewUpdate }
-        guard isV3, let j = try? await api.call("GET", "panel/api/server/getPanelUpdateInfo") else { return nil }
+        guard let j = try? await api.call("GET", "panel/api/server/getPanelUpdateInfo") else { return nil }
         return PanelUpdateInfo(current: j["currentVersion"].str, latest: j["latestVersion"].str, available: j["updateAvailable"].bool)
     }
 
@@ -108,7 +106,7 @@ extension PanelSession {
         guard begin(.panel) else { return }
         defer { busy.remove(.panel) }
         do {
-            try await api.call("POST", isV3 ? "panel/api/setting/restartPanel" : "panel/setting/restartPanel")
+            try await api.call("POST", "panel/api/setting/restartPanel")
         } catch {
             fail(L("service.panel.restartFailed \(error.localizedDescription)"))
             return
@@ -191,7 +189,7 @@ extension PanelSession {
 
     private func waitForPanel() async -> Bool {
         for _ in 0..<Self.serviceWaitAttempts {
-            if (try? await api.call(serverMethod, serverPrefix + "status")) != nil { return true }
+            if (try? await api.call("GET", "panel/api/server/status")) != nil { return true }
             try? await Task.sleep(for: Self.serviceWaitInterval)
         }
         return false

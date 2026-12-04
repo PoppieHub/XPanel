@@ -36,7 +36,6 @@ func sessionTests() async {
         let (ses, _, _) = await ready()
         defer { ses.shutdown() }
         checkEqual(ses.phase, .ready)
-        check(ses.isV3)
         checkEqual(ses.inbounds.map(\.id), [1, 2, 3])
         checkEqual(ses.clients.map(\.email), ["anna"])
         check(ses.onlines.contains("anna"))
@@ -193,14 +192,13 @@ func sessionTests() async {
         let links = await ses.links(for: ses.clients[0])
         checkEqual(links, ["vless://u@h:443?type=tcp#Reality-anna"])
     }
-    await test("ссылки: без subId собираются локально на публичный IP") {
+    await test("ссылки только от панели: без subId их нет, приложение не собирает протоколы само") {
         let (ses, _, _) = await ready()
         defer { ses.shutdown() }
         var c = ses.clients[0]; c.subId = ""
         let links = await ses.links(for: c)
-        checkEqual(links.count, 1)
-        check(links.first?.contains("@203.0.113.5:443") == true, "\(links)")
-        check(links.first?.contains("pbk=PUBKEY") == true)
+        checkEqual(links, [])
+        checkEqual(MockURL.requests("panel/api/clients/subLinks/").count, 0, "запрос без subId не уходит")
     }
     await test("дублирование инбаунда: настройки как есть, без клиентов") {
         let (ses, _, _) = await ready()
@@ -424,58 +422,11 @@ func sessionTests() async {
         check(EventLog.shared.entries(s.id).contains { $0.level == .error && $0.text.contains("Клиент не найден") })
     }
 
-    suite("Сессия панели 2.x")
-    await test("определяет 2.x, читает статус и клиентов из инбаундов") {
+    suite("Старая панель")
+    await test("3x-ui 2.x: вход не продолжается, понятная ошибка — обновить панель до 3.x") {
         let (ses, _, _) = await ready(v3: false)
         defer { ses.shutdown() }
-        checkEqual(ses.phase, .ready)
-        check(!ses.isV3)
-        checkEqual(ses.status?.cpuCores, 2, "статус через POST server/status")
-        checkEqual(ses.clients.map(\.email), ["anna"])
-        checkEqual(ses.clients.first?.inboundIds, [1])
-        check(ses.onlines.contains("anna"))
-    }
-    await test("действия 2.x идут через методы инбаундов") {
-        let (ses, _, _) = await ready(v3: false)
-        defer { ses.shutdown() }
-        var d = ClientDraft(); d.email = "neo"; d.inboundIds = [1]; d.flow = "xtls-rprx-vision"
-        let ok4 = await ses.addClient(d); check(ok4)
-        let add = MockURL.requests("panel/api/inbounds/addClient").last?.json ?? [:]
-        checkEqual(add["id"] as? Int, 1)
-        let inner = JSON.parse(Data((add["settings"] as? String ?? "").utf8))
-        checkEqual(inner?["clients"][0]["email"].str, "neo")
-        checkEqual(inner?["clients"][0]["id"].str.count, 36, "UUID для VLESS генерируем сами")
-        checkEqual(inner?["clients"][0]["flow"].str, "xtls-rprx-vision")
-
-        let anna = ses.clients[0]
-        var e = ClientDraft(anna); e.enable = false
-        let ok5 = await ses.updateClient(anna, e); check(ok5)
-        let upd = MockURL.requests("panel/api/inbounds/updateClient/11111111-1111-1111-1111-111111111111").last?.json ?? [:]
-        checkEqual(JSON.parse(Data((upd["settings"] as? String ?? "").utf8))?["clients"][0]["enable"].bool, false)
-
-        await ses.resetTraffic(anna)
-        checkEqual(MockURL.requests("panel/api/inbounds/1/resetClientTraffic/anna").count, 1)
-        await ses.delete(anna)
-        checkEqual(MockURL.requests("panel/api/inbounds/1/delClient/11111111-1111-1111-1111-111111111111").count, 1)
-        await ses.restartXray()
-        checkEqual(MockURL.requests("server/restartXrayService").count, 1)
-    }
-    await test("генератор в 2.x: клиенты по одному внутри инбаунда") {
-        let (ses, _, _) = await ready(v3: false)
-        defer { ses.shutdown() }
-        var r = IssueRequest(); r.inboundIds = [1]; r.people = ["user-1", "user-2"]
-        _ = await ses.issue(r)
-        let reqs = MockURL.requests("panel/api/inbounds/addClient")
-        checkEqual(reqs.count, 2)
-        let c = JSON.parse(Data((reqs.first?.json["settings"] as? String ?? "").utf8))?["clients"][0]
-        checkEqual(c?["email"].str, "user-1"); checkEqual(c?["id"].str.count, 36)
-        checkEqual(c?["flow"].str, "xtls-rprx-vision")
-    }
-    await test("дублирование в 2.x") {
-        let (ses, _, _) = await ready(v3: false)
-        defer { ses.shutdown() }
-        let ok = await ses.duplicateInbound(InboundBuilder.draft(copying: ses.inbounds[0])); check(ok)
-        let add = MockURL.requests("panel/api/inbounds/add").last?.json ?? [:]
-        checkEqual(JSON.parse(Data((add["settings"] as? String ?? "").utf8))?["clients"].array.count, 0)
+        checkEqual(ses.phase, .failed(L("errors.panelTooOld")))
+        check(ses.inbounds.isEmpty && ses.clients.isEmpty, "данные старой панели не читаются")
     }
 }

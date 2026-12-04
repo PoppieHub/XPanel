@@ -108,10 +108,9 @@ struct ClientEditor: View {
         }
     }
 
-    /// В 2.x клиент живёт внутри одного инбаунда: у существующего его не сменить
     private var inboundsField: some View {
-        Field(session.isV3 ? L("clients.editor.inbounds") : L("clients.editor.inbound")) {
-            InboundTiles(session: session, selection: $m.d.inboundIds, multiple: session.isV3, locked: !session.isV3 && client != nil)
+        Field(L("clients.editor.inbounds")) {
+            InboundTiles(session: session, selection: $m.d.inboundIds)
         }
     }
 

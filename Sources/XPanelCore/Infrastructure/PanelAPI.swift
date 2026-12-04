@@ -195,11 +195,7 @@ final class PanelAPI: Sendable {
     func login(user: String, password: String, otp: String?) async throws {
         var body: [String: String] = ["username": user, "password": password]
         if let otp, !otp.isEmpty { body["twoFactorCode"] = otp }
-        do {
-            try await call("POST", "login", json: body, retry: false)
-        } catch Failure.badResponse, Failure.http(400), Failure.http(415) {
-            try await call("POST", "login", form: body, retry: false)
-        }
+        try await call("POST", "login", json: body, retry: false)
         await refreshCSRF()
     }
 }

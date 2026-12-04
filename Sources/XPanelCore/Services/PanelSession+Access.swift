@@ -58,7 +58,7 @@ extension PanelSession {
             do {
                 try await updateClientFields(c, r.renewalFields(usedBytes: c.used))
                 let missing = targets.map(\.id).filter { !c.inboundIds.contains($0) }
-                if isV3, !missing.isEmpty {
+                if !missing.isEmpty {
                     try await api.call("POST", "panel/api/clients/\(encodePath(c.email))/attach", json: ["inboundIds": missing])
                 }
                 try await resetTrafficRequest(c)
@@ -70,33 +70,27 @@ extension PanelSession {
         return failed
     }
 
-    /// 3.x — одной пачкой (bulkCreate), без неё — по одному; 2.x — по одному в первый инбаунд тарифа.
+    /// Одной пачкой (bulkCreate); панель без пачек — по одному.
     /// Бросает, только если пачка не создалась целиком; ошибки отдельных клиентов — в failed.
     private func createClients(
         _ names: [String], _ r: IssueRequest, targets: [Inbound]
     ) async throws -> (subIds: [String: String], failed: [String: String]) {
         let flow = inheritedFlow(for: r.inboundIds)
         var subIds: [String: String] = [:], failed: [String: String] = [:]
-        let fields = names.map { name in
+        guard !names.isEmpty else { return (subIds, failed) }
+        let items = names.map { name -> [String: Any] in
             let sub = randomToken(16)
             subIds[name] = sub
-            return newClientFields(
+            let client = newClientFields(
                 email: name, flow: flow, totalBytes: r.totalBytes, expiry: r.expiryTime(), limitIp: r.limitIp,
                 comment: r.comment, subId: sub)
+            return ["client": client, "inboundIds": targets.map(\.id)]
         }
-        guard !names.isEmpty else { return (subIds, failed) }
-        if isV3 {
-            let items = fields.map { ["client": $0, "inboundIds": targets.map(\.id)] as [String: Any] }
-            do {
-                try await api.call("POST", "panel/api/clients/bulkCreate", json: items)
-            } catch PanelAPI.Failure.notFound {
-                for (n, item) in zip(names, items) {
-                    do { try await api.call("POST", "panel/api/clients/add", json: item) } catch { failed[n] = error.localizedDescription }
-                }
-            }
-        } else {
-            for (n, f) in zip(names, fields) {
-                do { try await v2AddClient(f, to: targets[0]) } catch { failed[n] = error.localizedDescription }
+        do {
+            try await api.call("POST", "panel/api/clients/bulkCreate", json: items)
+        } catch PanelAPI.Failure.notFound {
+            for (n, item) in zip(names, items) {
+                do { try await api.call("POST", "panel/api/clients/add", json: item) } catch { failed[n] = error.localizedDescription }
             }
         }
         return (subIds, failed)

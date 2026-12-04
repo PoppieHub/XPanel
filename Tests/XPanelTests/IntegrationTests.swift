@@ -22,12 +22,9 @@ func integrationTests() async {
             try await api.login(user: env["XPANEL_IT_USER"] ?? "", password: env["XPANEL_IT_PASS"] ?? "", otp: env["XPANEL_IT_OTP"])
         }
     }
-    var v3 = true
     await test("статус сервера читается и разбирается") {
         let j: JSON
-        do { j = try await api.call("GET", "panel/api/server/status") } catch PanelAPI.Failure.notFound {
-            v3 = false; j = try await api.call("POST", "server/status")
-        }
+        j = try await api.call("GET", "panel/api/server/status")
         let s = ServerStatus(j)
         check(s.memTotal > 0, "память: \(s.memTotal)")
         check(!s.xrayState.isEmpty, "состояние Xray пустое")
@@ -39,12 +36,7 @@ func integrationTests() async {
         print("      инбаундов: \(list.count) (\(list.map { "\($0.proto)/\($0.network)/\($0.security)" }.joined(separator: ", ")))")
     }
     await test("клиенты разбираются") {
-        let clients: [PanelClient]
-        if v3 {
-            clients = try await api.call("GET", "panel/api/clients/list").array.map(PanelClient.fromV3)
-        } else {
-            clients = PanelClient.fromInbounds(try await api.call("GET", "panel/api/inbounds/list").array.map(Inbound.init))
-        }
+        let clients = try await api.call("GET", "panel/api/clients/list").array.map(PanelClient.fromV3)
         check(clients.allSatisfy { !$0.email.isEmpty })
         print("      клиентов: \(clients.count)")
     }

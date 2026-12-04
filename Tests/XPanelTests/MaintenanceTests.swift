@@ -67,14 +67,6 @@ func maintenanceTests() async {
         e.inboundsChanged(ses)
         checkEqual(e.d.flow, "", "у существующего клиента flow меняет только пользователь")
     }
-    await test("удаление инбаунда: в 2.x предупреждаем, что удалятся и клиенты") {
-        let (v3, _) = await session(v3: true)
-        checkEqual(v3.inboundDeleteWarning, "Инбаунд и статистика его клиентов удалятся с сервера. Отменить это нельзя.")
-        v3.shutdown()
-        let (v2, _) = await session(v3: false)
-        checkEqual(v2.inboundDeleteWarning, "Инбаунд и все его клиенты удалятся с сервера. Отменить это нельзя.")
-        v2.shutdown()
-    }
     await test("версии Xray: список с сервера и установка выбранной") {
         let (ses, fake) = await session(v3: true)
         defer { ses.shutdown() }
@@ -85,16 +77,6 @@ func maintenanceTests() async {
         check(!ses.isBusy(.xray))
         await ses.installXray("v1; rm -rf /")
         checkEqual(fake.installedXray, "v25.10.31", "версия с посторонними символами не уходит в запрос")
-    }
-    await test("в 2.x версии Xray — через server/ методом POST") {
-        let (ses, fake) = await session(v3: false)
-        defer { ses.shutdown() }
-        let versions = try await ses.xrayVersions()
-        checkEqual(versions, ["v26.3.27", "v25.10.31"])
-        await ses.installXray("v26.3.27")
-        checkEqual(fake.installedXray, "v26.3.27")
-        let info = await ses.panelUpdateInfo()
-        check(info == nil, "проверки обновлений в 2.x нет")
     }
     await test("обновление панели: ждём итог по runId, затем снова опрашиваем") {
         let (ses, _) = await session(v3: true)

@@ -28,9 +28,6 @@ extension PanelSession {
         }
     }
 
-    /// В 2.x клиенты живут внутри инбаунда и удаляются вместе с ним; в 3.x остаются, теряется только статистика
-    var inboundDeleteWarning: String { isV3 ? L("inbounds.delete.confirmMessage") : L("inbounds.delete.confirmMessage.v2") }
-
     func duplicateInbound(_ d: InboundDraft) async -> Bool {
         if let err = InboundBuilder.validate(d) { show(err, error: true); return false }
         return await perform(L("service.inbound.created \(d.remark) \(d.port)")) {

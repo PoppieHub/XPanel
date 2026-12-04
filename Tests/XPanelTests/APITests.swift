@@ -77,30 +77,6 @@ func apiTests() async {
             where: { ($0 as? PanelAPI.Failure) == .panel("Wrong username or password") })
         check(!fake.loggedIn)
     }
-    await test("старые панели: если JSON не принят, вход формой") {
-        let fake = FakePanel(v3: false); fake.install(basePath: "/secret/")
-        let inner = MockURL.handler
-        MockURL.handler = { r in
-            if r.path == "login", r.headers["Content-Type"]?.contains("json") == true { return MockURL.status(415) }
-            return inner(r)
-        }
-        try await api().login(user: "admin", password: "secret", otp: nil)
-        let reqs = MockURL.requests("login")
-        checkEqual(reqs.count, 2)
-        check(reqs.last?.headers["Content-Type"]?.contains("x-www-form-urlencoded") == true)
-        checkEqual(reqs.last?.form["password"], "secret")
-        check(fake.loggedIn)
-    }
-    await test("пароль со спецсимволами в форме не искажается") {
-        let fake = FakePanel(v3: false); fake.pass = "p+ss&w=rd %"; fake.install(basePath: "/secret/")
-        let inner = MockURL.handler
-        MockURL.handler = { r in
-            if r.path == "login", r.headers["Content-Type"]?.contains("json") == true { return MockURL.status(415) }
-            return inner(r)
-        }
-        try await api().login(user: "admin", password: "p+ss&w=rd %", otp: nil)
-        check(fake.loggedIn, "пароль дошёл без изменений")
-    }
     await test("403 из-за CSRF → обновить токен и повторить один раз") {
         let fake = FakePanel(v3: true); fake.loggedIn = true; fake.install(basePath: "/secret/")
         let a = api()

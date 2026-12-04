@@ -62,46 +62,33 @@ final class FakePanel {
         ]
     }
 
-    init(v3: Bool) {
+    init(v3: Bool = true) {
         self.v3 = v3
         let annaV2: [String: Any] = [
             "id": "11111111-1111-1111-1111-111111111111", "email": "anna", "enable": true,
             "totalGB": 0, "expiryTime": 0, "limitIp": 0, "flow": "xtls-rprx-vision", "subId": "sub1",
         ]
         let stats: [[String: Any]] = [["email": "anna", "up": 100, "down": 200, "inboundId": 1]]
-        if v3 {
-            inbounds = [
-                [
-                    "id": 1, "remark": "Reality", "protocol": "vless", "port": 443, "enable": true,
-                    "up": 1, "down": 2, "total": 0, "tag": "in-443",
-                    "settings": ["clients": [annaV2], "decryption": "none"],
-                    "streamSettings": FakePanel.realityStream, "clientStats": stats,
+        inbounds = [
+            [
+                "id": 1, "remark": "Reality", "protocol": "vless", "port": 443, "enable": true,
+                "up": 1, "down": 2, "total": 0, "tag": "in-443",
+                "settings": ["clients": [annaV2], "decryption": "none"],
+                "streamSettings": FakePanel.realityStream, "clientStats": stats,
+            ],
+            [
+                "id": 2, "remark": "Trojan", "protocol": "trojan", "port": 8443, "enable": false,
+                "settings": ["clients": []], "streamSettings": ["network": "ws", "security": "tls"],
+            ],
+            [
+                "id": 3, "remark": "hysteria2 🇫🇮", "protocol": "hysteria", "port": 443, "enable": true,
+                "settings": ["clients": []],
+                "streamSettings": [
+                    "network": "hysteria", "security": "tls",
+                    "tlsSettings": ["serverName": "fi.example.com"],
                 ],
-                [
-                    "id": 2, "remark": "Trojan", "protocol": "trojan", "port": 8443, "enable": false,
-                    "settings": ["clients": []], "streamSettings": ["network": "ws", "security": "tls"],
-                ],
-                [
-                    "id": 3, "remark": "hysteria2 🇫🇮", "protocol": "hysteria", "port": 443, "enable": true,
-                    "settings": ["clients": []],
-                    "streamSettings": [
-                        "network": "hysteria", "security": "tls",
-                        "tlsSettings": ["serverName": "fi.example.com"],
-                    ],
-                ],
-            ]
-        } else {
-            // 2.x: settings/streamSettings — строки с JSON
-            inbounds = [
-                [
-                    "id": 1, "remark": "Reality", "protocol": "vless", "port": 443, "enable": true,
-                    "up": 1, "down": 2, "total": 0, "tag": "in-443",
-                    "settings": String(data: jsonData(["clients": [annaV2], "decryption": "none"]), encoding: .utf8)!,
-                    "streamSettings": String(data: jsonData(FakePanel.realityStream), encoding: .utf8)!,
-                    "sniffing": "{}", "clientStats": stats,
-                ]
-            ]
-        }
+            ],
+        ]
         clientsV3 = [
             [
                 "id": 7, "email": "anna", "uuid": "11111111-1111-1111-1111-111111111111", "subId": "sub1",
@@ -272,24 +259,6 @@ final class FakePanel {
         return MockURL.status(404)
     }
 
-    private func routeV2(_ r: MockURL.Req) -> MockURL.Resp {
-        let p = r.path
-        switch (r.method, p) {
-        case (_, "panel/api/clients/list"), (_, "panel/api/server/status"): return MockURL.status(404)
-        case ("POST", "server/status"): return MockURL.ok(status)
-        case ("GET", "panel/api/inbounds/list"): return MockURL.ok(inbounds)
-        case ("POST", "panel/api/inbounds/onlines"): return MockURL.ok(onlines)
-        case ("POST", "panel/api/inbounds/lastOnline"): return MockURL.ok(["anna": 1_700_000_000])
-        case ("POST", "panel/api/inbounds/addClient"): return MockURL.ok()
-        case ("POST", "server/restartXrayService"): return MockURL.ok()
-        case ("POST", "server/getNewX25519Cert"): return MockURL.ok(["privateKey": "PRIV", "publicKey": "PUB"])
-        case ("POST", "panel/api/inbounds/add"): return MockURL.ok(["id": 9])
-        default: break
-        }
-        if r.method == "POST", p.hasPrefix("panel/api/inbounds/updateClient/") { return MockURL.ok() }
-        if r.method == "POST", p.contains("/delClient/") { return MockURL.ok() }
-        if r.method == "POST", p.contains("/resetClientTraffic/") { return MockURL.ok() }
-        if r.method == "POST", p.hasPrefix("panel/api/inbounds/update/") { return MockURL.ok() }
-        return MockURL.status(404)
-    }
+    /// 3x-ui 2.x: путей 3.x у неё нет
+    private func routeV2(_: MockURL.Req) -> MockURL.Resp { MockURL.status(404) }
 }

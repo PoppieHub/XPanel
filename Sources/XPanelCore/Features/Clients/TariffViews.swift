@@ -58,8 +58,7 @@ struct TariffEditor: View {
             Field(L("tariffs.name")) { TextField("", text: $m.t.name).inputChrome(theme.current) }
             Field(L("tariffs.access"), hint: L("tariffs.access.hint")) {
                 InboundTiles(
-                    session: session, selection: Binding(get: { Set(m.t.inboundIds) }, set: { m.t.inboundIds = Array($0).sorted() }),
-                    multiple: session.isV3)
+                    session: session, selection: Binding(get: { Set(m.t.inboundIds) }, set: { m.t.inboundIds = Array($0).sorted() }))
             }
             Field(L("tariffs.traffic"), hint: L("tariffs.traffic.hint")) {
                 StepSlider(

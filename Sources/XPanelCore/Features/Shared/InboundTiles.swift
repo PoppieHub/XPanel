@@ -5,8 +5,6 @@ struct InboundTiles: View {
     @Environment(ThemeStore.self) var theme
     let session: PanelSession
     @Binding var selection: Set<Int>
-    var multiple = true
-    var locked = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -36,12 +34,7 @@ struct InboundTiles: View {
                         .stroke(on ? theme.current.accent.opacity(0.5) : theme.current.line)
                 )
                 .pressable(ib.title, id: "inbound:\(ib.id)", selected: on) {
-                    guard !locked else { return }
-                    if multiple {
-                        if on { selection.remove(ib.id) } else { selection.insert(ib.id) }
-                    } else {
-                        selection = [ib.id]
-                    }
+                    if on { selection.remove(ib.id) } else { selection.insert(ib.id) }
                 }
             }
         }

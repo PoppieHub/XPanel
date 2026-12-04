@@ -192,20 +192,10 @@ func modelTests() async {
         check(abs(c.progress - 300.0 / 10_737_418_240) < 1e-12)
         check(c.enable)
     }
-    await test("клиенты 2.x собираются из инбаундов и сливаются по email") {
-        var a = FakePanel(v3: true).inbounds[0]; a["id"] = 1
-        var b = a; b["id"] = 5
-        let list = [a, b].map { Inbound(JSON.parse(jsonData($0))!) }
-        let cs = PanelClient.fromInbounds(list)
-        checkEqual(cs.count, 1)
-        checkEqual(cs.first?.inboundIds, [1, 5])
-        checkEqual(cs.first?.up, 100); checkEqual(cs.first?.down, 200)
-        checkEqual(cs.first?.uuid, "11111111-1111-1111-1111-111111111111")
-    }
     await test("срок и лимиты клиента") {
         func c(_ exp: Int64, total: Int64 = 0, used: Int64 = 0) -> PanelClient {
             PanelClient(
-                email: "x", uuid: "", password: "", subId: "", enable: true, totalBytes: total, expiryTime: exp,
+                email: "x", uuid: "", subId: "", enable: true, totalBytes: total, expiryTime: exp,
                 limitIp: 0, comment: "", flow: "", inboundIds: [], up: used, down: 0, raw: .null)
         }
         check(c(0).expiryDate == nil)

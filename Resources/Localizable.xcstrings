@@ -2614,6 +2614,22 @@
         }
       }
     },
+    "errors.panelTooOld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This panel runs 3x-ui 2.x. XPanel works with 3x-ui 3.x: update the panel on the server and connect again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На сервере 3x-ui версии 2.x. XPanel работает с 3x-ui 3.x: обновите панель на сервере и подключитесь снова."
+          }
+        }
+      }
+    },
     "errors.api.panel": {
       "localizations": {
         "en": {
@@ -3778,22 +3794,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Инбаунд и статистика его клиентов удалятся с сервера. Отменить это нельзя."
-          }
-        }
-      }
-    },
-    "inbounds.delete.confirmMessage.v2": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The inbound and all its clients will be deleted from the server. You can't undo this."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Инбаунд и все его клиенты удалятся с сервера. Отменить это нельзя."
           }
         }
       }

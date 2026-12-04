@@ -51,7 +51,6 @@ struct Inbound: Identifiable, Equatable {
     var tag: String
     var settings: JSON
     var stream: JSON
-    var clientStats: [JSON]
     var raw: JSON
 
     init(_ j: JSON) {
@@ -65,7 +64,6 @@ struct Inbound: Identifiable, Equatable {
         tag = j["tag"].str
         settings = j["settings"].unwrapped
         stream = j["streamSettings"].unwrapped
-        clientStats = j["clientStats"].array
         raw = j
     }
 
@@ -91,7 +89,6 @@ struct PanelClient: Identifiable, Equatable {
     var id: String { email }
     var email: String
     var uuid: String
-    var password: String
     var subId: String
     var enable: Bool
     var totalBytes: Int64
@@ -118,7 +115,6 @@ struct PanelClient: Identifiable, Equatable {
         PanelClient(
             email: j["email"].str,
             uuid: j["uuid"].string ?? (j["id"].string.flatMap { $0.count > 30 ? $0 : nil } ?? ""),
-            password: j["password"].str,
             subId: j["subId"].str,
             enable: j["enable"].isNull ? true : j["enable"].bool,
             totalBytes: j["totalGB"].int64,
@@ -130,41 +126,6 @@ struct PanelClient: Identifiable, Equatable {
             up: j["traffic"]["up"].int64,
             down: j["traffic"]["down"].int64,
             raw: j)
-    }
-
-    /// 2.x: клиенты лежат внутри settings инбаундов
-    static func fromInbounds(_ inbounds: [Inbound]) -> [PanelClient] {
-        var byEmail: [String: PanelClient] = [:]
-        var order: [String] = []
-        for ib in inbounds {
-            for c in ib.settings["clients"].array {
-                let email = c["email"].str
-                guard !email.isEmpty else { continue }
-                let st = ib.clientStats.first { $0["email"].str == email } ?? .null
-                if var existing = byEmail[email] {
-                    existing.inboundIds.append(ib.id)
-                    byEmail[email] = existing
-                    continue
-                }
-                order.append(email)
-                byEmail[email] = PanelClient(
-                    email: email,
-                    uuid: c["id"].str,
-                    password: c["password"].str,
-                    subId: c["subId"].str,
-                    enable: c["enable"].isNull ? true : c["enable"].bool,
-                    totalBytes: c["totalGB"].int64,
-                    expiryTime: c["expiryTime"].int64,
-                    limitIp: c["limitIp"].int,
-                    comment: c["comment"].str,
-                    flow: c["flow"].str,
-                    inboundIds: [ib.id],
-                    up: st["up"].int64,
-                    down: st["down"].int64,
-                    raw: c)
-            }
-        }
-        return order.compactMap { byEmail[$0] }
     }
 }
 
