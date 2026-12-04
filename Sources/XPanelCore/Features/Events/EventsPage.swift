@@ -79,10 +79,7 @@ struct EventsPage: View {
     }
 
     private func export() {
-        let p = NSSavePanel()
-        p.nameFieldStringValue = "XPanel — \(server.displayName).txt"
-        p.allowedContentTypes = [.plainText]
-        if p.runModal() == .OK, let url = p.url {
+        if let url = FilePanels.save(name: "XPanel — \(server.displayName).txt", types: [.plainText]) {
             try? log.exportText(server.id, title: server.displayName).write(to: url, atomically: true, encoding: .utf8)
         }
     }

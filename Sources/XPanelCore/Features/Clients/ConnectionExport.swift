@@ -13,10 +13,7 @@ enum ConnectionExport {
     }
 
     static func saveText(_ text: String, server: String) {
-        let p = NSSavePanel()
-        p.nameFieldStringValue = L("access.export.fileName \(server)") + ".txt"
-        p.allowedContentTypes = [.plainText]
-        if p.runModal() == .OK, let url = p.url {
+        if let url = FilePanels.save(name: L("access.export.fileName \(server)") + ".txt", types: [.plainText]) {
             try? text.write(to: url, atomically: true, encoding: .utf8)
         }
     }
@@ -38,12 +35,7 @@ enum ConnectionExport {
     }
 
     static func saveQR(_ items: [IssuedConnection]) -> Int? {
-        let p = NSOpenPanel()
-        p.canChooseDirectories = true
-        p.canChooseFiles = false
-        p.canCreateDirectories = true
-        p.prompt = L("access.export.saveHere")
-        guard p.runModal() == .OK, let dir = p.url else { return nil }
+        guard let dir = FilePanels.chooseFolder(prompt: L("access.export.saveHere")) else { return nil }
         return writeQR(items, to: dir)
     }
 }

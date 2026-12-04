@@ -139,9 +139,7 @@ struct AccessCard: View {
             defer { m.downloading = false }
             do {
                 let data = try await session.downloadConfig(u)
-                let p = NSSavePanel()
-                p.nameFieldStringValue = name.replacingOccurrences(of: "/", with: "_")
-                if p.runModal() == .OK, let dest = p.url { try data.write(to: dest) }
+                if let dest = FilePanels.save(name: name) { try data.write(to: dest) }
             } catch {
                 session.show(L("access.file.downloadFailed \(error.localizedDescription)"), error: true)
             }
