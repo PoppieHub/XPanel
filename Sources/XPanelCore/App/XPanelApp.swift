@@ -118,7 +118,7 @@ public enum XPanelEntry {
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] != nil {
             AppPaths.support = FileManager.default.temporaryDirectory.appendingPathComponent("xpanel-demo-\(UUID().uuidString)")
             Secrets.memoryOnly = true
-            TariffStore.defaults = UserDefaults(suiteName: "xpanel.demo.\(UUID().uuidString)")!
+            TariffStore.suiteName = "xpanel.demo.\(UUID().uuidString)"
         }
         UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == nil { TunnelRegistry.cleanupStaleSync() }

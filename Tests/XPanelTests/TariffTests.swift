@@ -52,8 +52,8 @@ func tariffTests() async {
         let name = "xpanel.tests.tariffs.\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }
-        TariffStore.defaults = d
-        defer { TariffStore.defaults = UserDefaults(suiteName: "xpanel.tests.tariffs")! }
+        TariffStore.suiteName = name
+        defer { TariffStore.suiteName = "xpanel.tests.tariffs" }
         let inbounds = FakePanel(v3: true).inbounds.map { Inbound(JSON.parse(jsonData($0))!) }
         let server = UUID()
         let list = TariffStore.tariffs(server, inbounds: inbounds)

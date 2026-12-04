@@ -9,7 +9,7 @@ struct SymbolPicker: View {
     let noneTitle: String
     let customPrompt: String
     @State private var open = false
-    nonisolated(unsafe) static var openOnAppear = false
+    static var openOnAppear = false
     @State private var custom = ""
 
     var body: some View {

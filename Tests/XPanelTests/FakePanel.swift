@@ -1,5 +1,6 @@
 import Foundation
 
+@MainActor
 final class FakePanel {
     let v3: Bool
     var token: String?

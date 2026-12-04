@@ -6,7 +6,7 @@ import Foundation
 let sandbox = tempDir("sandbox")
 AppPaths.support = sandbox
 Secrets.memoryOnly = true
-TariffStore.defaults = UserDefaults(suiteName: "xpanel.tests.tariffs")!
+TariffStore.suiteName = "xpanel.tests.tariffs"
 await MainActor.run { EventLog.shared = EventLog(directory: sandbox.appendingPathComponent("events")) }
 
 let started = Date()

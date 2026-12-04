@@ -97,7 +97,7 @@ struct DSScrollMetrics: Equatable {
 
 @MainActor
 final class DSScrollState: ObservableObject {
-    nonisolated(unsafe) static var alwaysShowThumb = false
+    static var alwaysShowThumb = false
     @Published var m = DSScrollMetrics()
     @Published var visible = false
     @Published var hoverThumb = false

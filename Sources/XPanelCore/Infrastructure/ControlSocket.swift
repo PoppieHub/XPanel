@@ -1,8 +1,9 @@
 import Darwin
 import Foundation
+import Synchronization
 
 /// Доступ только у этого пользователя Mac: файл 0600 в папке приложения (0700) и проверка uid собеседника.
-final class ControlSocket: @unchecked Sendable {
+final class ControlSocket: Sendable {
     typealias Handler = @Sendable (Data) async -> Data
 
     struct Failure: LocalizedError {
@@ -16,20 +17,23 @@ final class ControlSocket: @unchecked Sendable {
 
     let path: String
     private let handler: Handler
+    /// Все обработчики событий сокета идут на этой очереди; состояние — под `state`
     private let queue = DispatchQueue(label: "xpanel.control")
-    private var fd: Int32 = -1
-    private var listener: DispatchSourceRead?
-    /// Номер дескриптора после закрытия переиспользуется: ответ ищет своё соединение по объекту, а не по номеру.
-    /// Поля меняются только на `queue`, поэтому объект можно передавать в задачу обработчика.
-    private final class Connection: @unchecked Sendable {
-        let fd: Int32
+    /// Номер дескриптора после закрытия переиспользуется: ответ ищет своё соединение по номеру и id
+    private struct Connection {
+        let id: UInt64
         var source: DispatchSourceRead?
         var buffer = Data()
         var pending = 0
         var inputClosed = false
-        init(fd: Int32) { self.fd = fd }
     }
-    private var clients: [Int32: Connection] = [:]
+    private struct State {
+        var fd: Int32 = -1
+        var listener: DispatchSourceRead?
+        var clients: [Int32: Connection] = [:]
+        var nextID: UInt64 = 0
+    }
+    private let state = Mutex(State())
 
     init(path: String, handler: @escaping Handler) {
         self.path = path
@@ -39,12 +43,15 @@ final class ControlSocket: @unchecked Sendable {
     /// Права выставляем до bind: между bind и chmod сокет не должен быть доступен другим
     func start() throws {
         unlink(path)
-        fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw Failure(errorDescription: "socket: \(errno)") }
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         let capacity = MemoryLayout.size(ofValue: addr.sun_path)
-        guard path.utf8.count < capacity else { close(fd); throw Failure(errorDescription: "socket path too long") }
+        guard path.utf8.count < capacity else {
+            close(fd)
+            throw Failure(errorDescription: "socket path too long")
+        }
         withUnsafeMutablePointer(to: &addr.sun_path) {
             $0.withMemoryRebound(to: CChar.self, capacity: capacity) { _ = strcpy($0, path) }
         }
@@ -60,27 +67,32 @@ final class ControlSocket: @unchecked Sendable {
         chmod(path, 0o600)
         let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         src.setEventHandler { [weak self] in self?.acceptClient() }
+        state.withLock {
+            $0.fd = fd
+            $0.listener = src
+        }
         src.resume()
-        listener = src
     }
 
     func stop() {
         queue.sync {
-            listener?.cancel()
-            listener = nil
-            for (c, conn) in clients {
-                conn.source?.cancel()
-                close(c)
+            state.withLock { s in
+                s.listener?.cancel()
+                s.listener = nil
+                for (c, conn) in s.clients {
+                    conn.source?.cancel()
+                    close(c)
+                }
+                s.clients = [:]
+                if s.fd >= 0 { close(s.fd) }
+                s.fd = -1
             }
-            clients = [:]
-            if fd >= 0 { close(fd) }
-            fd = -1
         }
         unlink(path)
     }
 
     private func acceptClient() {
-        let c = accept(fd, nil, nil)
+        let c = accept(state.withLock { $0.fd }, nil, nil)
         guard c >= 0 else { return }
         var uid: uid_t = 0
         var gid: gid_t = 0
@@ -90,43 +102,62 @@ final class ControlSocket: @unchecked Sendable {
         }
         var one: Int32 = 1
         setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-        let conn = Connection(fd: c)
         let src = DispatchSource.makeReadSource(fileDescriptor: c, queue: queue)
-        src.setEventHandler { [weak self] in self?.readAvailable(conn) }
-        conn.source = src
-        clients[c] = conn
+        let id = state.withLock { s in
+            s.nextID += 1
+            s.clients[c] = Connection(id: s.nextID, source: src)
+            return s.nextID
+        }
+        src.setEventHandler { [weak self] in self?.readAvailable(fd: c, id: id) }
         src.resume()
     }
 
     /// Клиент закрыл запись (как nc после запроса): ответы на уже принятые строки всё равно отправляем
-    private func readAvailable(_ conn: Connection) {
+    private func readAvailable(fd: Int32, id: UInt64) {
         var chunk = [UInt8](repeating: 0, count: 65_536)
-        let n = read(conn.fd, &chunk, chunk.count)
-        if n <= 0 || conn.buffer.count + n > 1_048_576 {
-            conn.source?.cancel()
-            conn.source = nil
-            conn.inputClosed = true
-            if conn.pending == 0 { drop(conn) }
-            return
+        let n = read(fd, &chunk, chunk.count)
+        let lines = state.withLock { s -> [Data] in
+            guard var conn = s.clients[fd], conn.id == id else { return [] }
+            if n <= 0 || conn.buffer.count + n > 1_048_576 {
+                conn.source?.cancel()
+                conn.source = nil
+                conn.inputClosed = true
+                s.clients[fd] = conn
+                if conn.pending == 0 { Self.drop(fd, from: &s) }
+                return []
+            }
+            conn.buffer.append(contentsOf: chunk[0..<n])
+            var lines: [Data] = []
+            while let nl = conn.buffer.firstIndex(of: 0x0A) {
+                let line = conn.buffer.subdata(in: conn.buffer.startIndex..<nl)
+                conn.buffer.removeSubrange(conn.buffer.startIndex...nl)
+                if !line.isEmpty { lines.append(line) }
+            }
+            conn.pending += lines.count
+            s.clients[fd] = conn
+            return lines
         }
-        conn.buffer.append(contentsOf: chunk[0..<n])
-        while let nl = conn.buffer.firstIndex(of: 0x0A) {
-            let line = conn.buffer.subdata(in: conn.buffer.startIndex..<nl)
-            conn.buffer.removeSubrange(conn.buffer.startIndex...nl)
-            if line.isEmpty { continue }
-            conn.pending += 1
+        for line in lines {
             let handler = handler
             Task {
                 let out = await handler(line) + [0x0A]
-                self.queue.async { self.reply(out, to: conn) }
+                self.queue.async { self.reply(out, fd: fd, id: id) }
             }
         }
     }
 
-    private func reply(_ data: Data, to conn: Connection) {
-        conn.pending -= 1
-        if clients[conn.fd] === conn { send(data, to: conn.fd) }
-        if conn.inputClosed, conn.pending == 0 { drop(conn) }
+    private func reply(_ data: Data, fd: Int32, id: UInt64) {
+        let current = state.withLock { s -> Bool in
+            guard var conn = s.clients[fd], conn.id == id else { return false }
+            conn.pending -= 1
+            s.clients[fd] = conn
+            return true
+        }
+        guard current else { return }
+        send(data, to: fd)
+        state.withLock { s in
+            if let conn = s.clients[fd], conn.id == id, conn.inputClosed, conn.pending == 0 { Self.drop(fd, from: &s) }
+        }
     }
 
     private func send(_ data: Data, to c: Int32) {
@@ -140,10 +171,9 @@ final class ControlSocket: @unchecked Sendable {
         }
     }
 
-    private func drop(_ conn: Connection) {
-        guard clients[conn.fd] === conn else { return }
+    private static func drop(_ fd: Int32, from s: inout State) {
+        guard let conn = s.clients.removeValue(forKey: fd) else { return }
         conn.source?.cancel()
-        clients[conn.fd] = nil
-        close(conn.fd)
+        close(fd)
     }
 }

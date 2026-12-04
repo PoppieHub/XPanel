@@ -2,7 +2,13 @@ import Foundation
 
 /// Тарифы хранятся по серверам: id инбаундов у каждой панели свои
 enum TariffStore {
-    nonisolated(unsafe) static var defaults: UserDefaults = .standard
+    /// Хранится имя набора, а не UserDefaults: он не Sendable. nil — стандартный набор.
+    private static let storedSuite = Locked<String?>(nil)
+    static var suiteName: String? {
+        get { storedSuite.value }
+        set { storedSuite.value = newValue }
+    }
+    static var defaults: UserDefaults { suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard }
     private static func key(_ server: UUID) -> String { "tariffs.\(server.uuidString)" }
 
     static func load(_ server: UUID) -> [Tariff]? {

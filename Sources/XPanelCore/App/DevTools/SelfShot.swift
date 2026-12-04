@@ -6,9 +6,9 @@ import SwiftUI
 @MainActor
 enum SelfShot {
     static var dir: String? { ProcessInfo.processInfo.environment["XPANEL_SELFSHOT"] }
-    nonisolated(unsafe) static var pending: String?
+    static var pending: String?
     /// Шаг «combo»: панель выдачи с раскрытым списком «Кому»
-    nonisolated(unsafe) static var comboOpen = false
+    static var comboOpen = false
 
     @discardableResult
     static func hook(_ name: String, _ action: @escaping @MainActor () -> Void) -> Bool {

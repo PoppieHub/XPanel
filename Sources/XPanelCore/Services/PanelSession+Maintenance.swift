@@ -44,10 +44,10 @@ struct PanelUpdateInfo: Equatable {
 }
 
 extension PanelSession {
-    nonisolated(unsafe) static var serviceWaitInterval: UInt64 = 2_000_000_000
-    nonisolated(unsafe) static var serviceWaitAttempts = 45
+    static var serviceWaitInterval: UInt64 = 2_000_000_000
+    static var serviceWaitAttempts = 45
     /// Обновление ставит пакеты и качает релиз — до 6 минут
-    nonisolated(unsafe) static var updateWaitAttempts = 180
+    static var updateWaitAttempts = 180
 
     private var serverMethod: String { serverPrefix == "server/" ? "POST" : "GET" }
 
