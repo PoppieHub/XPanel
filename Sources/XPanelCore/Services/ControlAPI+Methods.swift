@@ -114,7 +114,7 @@ extension ControlAPI {
             if let days = c.delayedDays {
                 d["expires"] = ["days_after_first_use": days]
             } else if let date = c.expiryDate {
-                d["expires"] = ISO8601DateFormatter().string(from: date)
+                d["expires"] = date.formatted(.iso8601)
             }
             return d
         }

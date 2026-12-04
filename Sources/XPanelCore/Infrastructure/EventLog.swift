@@ -55,7 +55,9 @@ final class EventLog {
             let url = file(id)
             var d = line; d.append(0x0A)
             if let h = try? FileHandle(forWritingTo: url) {
-                h.seekToEndOfFile(); h.write(d); try? h.close()
+                defer { try? h.close() }
+                _ = try? h.seekToEnd()
+                try? h.write(contentsOf: d)
             } else {
                 FileManager.default.createFile(atPath: url.path, contents: d, attributes: [.posixPermissions: 0o600])
             }

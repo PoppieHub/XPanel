@@ -198,6 +198,9 @@ func securityTests() async {
         again.add(id, .info, "четвёртое")
         checkEqual(again.entries(id).map(\.text), ["Туннель закрыт", "четвёртое"], "остаются последние")
         checkEqual(EventLog(directory: d).entries(id).count, 2, "обрезка сохранена на диск")
+        let perms = try FileManager.default.attributesOfItem(atPath: d.appendingPathComponent(id.uuidString + ".jsonl").path)[
+            .posixPermissions]
+        checkEqual((perms as? NSNumber)?.intValue, 0o600, "после обрезки файл по-прежнему только для владельца")
         again.clear(id)
         check(EventLog(directory: d).entries(id).isEmpty)
     }
