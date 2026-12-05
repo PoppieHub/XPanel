@@ -7,11 +7,11 @@ import os
 enum ScannerNotifications {
     private static let log = Logger(subsystem: "local.xpanel.app", category: "notifications")
 
+    /// Проверка уведомлений без настоящего визита РКН: XPANEL_NOTIFY_TEST=1 — тестовое через 2 с после запуска
     static func install() {
         guard !DemoServers.enabled, Bundle.main.bundleIdentifier != nil else { return }
         ScannerMonitor.onRKNVisit = { server, visit in post(server, visit) }
         log.notice("installed, test=\(ProcessInfo.processInfo.environment["XPANEL_NOTIFY_TEST"] != nil, privacy: .public)")
-        /// Проверка уведомлений без настоящего визита РКН: XPANEL_NOTIFY_TEST=1
         if ProcessInfo.processInfo.environment["XPANEL_NOTIFY_TEST"] != nil {
             let hit = ScanHit(
                 time: Date(), ip: "185.224.228.17", port: 443, proto: "tcp", source: .rkn, action: .drop,

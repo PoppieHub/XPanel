@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// Подробности визита и правило для его адреса: доверять или блокировать всегда
+/// Подробности визита и правило для его адреса: не трогать или блокировать всегда
 struct ScanVisitPanel: View {
     @Environment(ThemeStore.self) var theme
     let visit: ScanVisit

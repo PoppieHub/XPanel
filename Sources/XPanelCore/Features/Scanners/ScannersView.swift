@@ -160,12 +160,7 @@ struct ScannersIntro: View {
             Card {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .top, spacing: 16) {
-                        ZStack {
-                            Circle().fill(Tone.danger.opacity(0.14))
-                            Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 22, weight: .semibold)).foregroundStyle(
-                                Tone.danger)
-                        }
-                        .frame(width: 52, height: 52)
+                        ScanIcon(size: 52)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("scanners.intro.title").font(Typo.stateTitle).foregroundStyle(theme.current.ink)
                             Text("scanners.intro.lead").font(Typo.lead).foregroundStyle(theme.current.muted).fixedSize(

@@ -10,6 +10,7 @@ struct ProcResult {
 
 /// Запуск утилиты без шелла: аргументы передаются массивом.
 /// Ожидание процесса блокирует поток — поэтому на GCD, а не в пуле Swift Concurrency (он размером с число ядер).
+/// stdin (`input`) пишется в своём потоке: процесс читает его, пока мы читаем вывод, иначе оба ждут друг друга.
 func runTool(
     _ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:], separateErrors: Bool = false,
     input: Data? = nil
@@ -37,7 +38,6 @@ private func runToolBlocking(
     do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if p.isRunning { p.terminate() } }
     if let input {
-        /// Запись в своём потоке: процесс читает stdin, пока мы читаем его вывод, иначе оба ждут друг друга
         DispatchQueue.global().async {
             try? inPipe.fileHandleForWriting.write(contentsOf: input)
             try? inPipe.fileHandleForWriting.close()

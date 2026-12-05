@@ -16,8 +16,6 @@ final class ScannerMonitor {
     private(set) var lastSync: Date?
     private(set) var seen = Date.distantPast
     private(set) var notify = true
-    /// С какого момента копится история на этом Mac
-    private(set) var firstHit: Date?
 
     @ObservationIgnored weak var session: PanelSession?
     @ObservationIgnored var store = ScanStore()
@@ -73,7 +71,6 @@ final class ScannerMonitor {
 
     private func rebuild() {
         visits = ScanVisit.group(snapshot.hits)
-        firstHit = snapshot.hits.first?.time
     }
 
     func start() {
@@ -151,7 +148,8 @@ final class ScannerMonitor {
         if r.code == 0 { apply(r) } else { session?.log(.warning, Self.error(r)) }
     }
 
-    /// Ответ агента со статусом; false — ошибка уже показана в состоянии раздела
+    /// Ответ агента со статусом; false — ошибка уже показана в состоянии раздела.
+    /// На диск — только когда поменялось видимое при входе (счётчики в ответе меняются каждый раз)
     @discardableResult private func apply(_ r: ProcResult) -> Bool {
         guard r.code == 0, let j = JSON.parse(Data(r.out.utf8)), !j["installed"].isNull else {
             if phase != .ready { phase = .failed(Self.error(r)) }
@@ -159,7 +157,6 @@ final class ScannerMonitor {
         }
         status = ScannerStatus(j)
         phase = status.installed ? .ready : .notInstalled
-        /// Счётчики в ответе меняются каждый раз: сохраняем, только когда поменялось то, что видно сразу при входе
         let key = Self.stableStatus(j)
         if snapshot.status.flatMap({ JSON.parse(Data($0.utf8)) }).map(Self.stableStatus) != key {
             snapshot.status = r.out
@@ -168,6 +165,8 @@ final class ScannerMonitor {
         return true
     }
 
+    /// Новые визиты с последней записи (её повтор отсекает merge), но не дальше минуты назад.
+    /// История — мегабайты: на диск только когда пришло новое
     func sync() async {
         guard !preview, let remote = session?.remote else { return }
         loadSnapshot()
@@ -177,10 +176,8 @@ final class ScannerMonitor {
         let new = j["events"].array.compactMap(ScanHit.init)
         let before = Set(visits.filter { $0.source == .rkn }.map(\.id))
         snapshot.hits = ScanStore.merge(snapshot.hits, new, now: Date())
-        /// Следующий запрос — с последней записи (её повтор отсекает merge), но не дальше минуты назад
         snapshot.since = max(since, Int(new.last?.time.timeIntervalSince1970 ?? 0), j["now"].int - 60)
         lastSync = Date()
-        /// История — мегабайты: на диск только когда пришло новое
         if !new.isEmpty {
             rebuild()
             save()
@@ -239,7 +236,7 @@ final class ScannerMonitor {
         await run(.setting(s), .set(s, on), Self.switchText(s, on), rollback: old)
     }
 
-    /// Источник: блокировать по режиму или только записывать визиты
+    /// Источник: блокировать по режиму или только логировать визиты
     func setWatch(_ s: ScanSource, _ on: Bool) async {
         let old = status
         status.sources[s]?.watch = on

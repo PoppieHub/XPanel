@@ -1,6 +1,7 @@
 // Command xpanel-scanwatch keeps nftables sets of known scanner networks on a server managed by XPanel.
 // The kernel does the work: it matches new inbound connections, writes rate-limited log lines and drops them
-// when blocking is on. This program only runs on demand (XPanel over SSH, a daily timer, boot).
+// when blocking is on. This program only runs on demand: XPanel over SSH, boot, and timers (lists every 6 hours,
+// a rules check every 5 minutes, ntfy every minute when configured).
 package main
 
 import (
@@ -167,7 +168,7 @@ func rememberClient(c *Config) {
 	}
 }
 
-// lock serialises runs: the minute ntfy timer, the 6-hour update and XPanel commands all rewrite the config.
+// lock serialises runs: the timers (ntfy, rules check, lists) and XPanel commands all rewrite the config.
 func lock() func() {
 	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
@@ -291,12 +292,12 @@ func main() {
 	}
 }
 
-// ntfyStatus never returns the token: XPanel only needs to know that one is set.
+// ntfyStatus: what XPanel shows about notifications.
 func ntfyStatus(n *Ntfy) any {
 	if !n.configured() {
 		return nil
 	}
-	return map[string]any{"url": n.URL, "topic": n.Topic, "token": n.Token != "", "level": n.Level}
+	return map[string]any{"url": n.URL, "topic": n.Topic, "level": n.Level}
 }
 
 func anyOK(report map[string]string) bool {

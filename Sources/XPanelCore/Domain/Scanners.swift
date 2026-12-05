@@ -100,7 +100,6 @@ struct ScanHit: Codable, Hashable, Sendable {
 struct NtfySettings: Equatable, Sendable {
     var url = "https://ntfy.sh"
     var topic = ""
-    var hasToken = false
     var level: NtfyLevel = .rkn
 }
 
@@ -108,7 +107,7 @@ struct ScannerStatus: Equatable, Sendable {
     struct Source: Equatable, Sendable {
         var on: Bool
         var count: Int
-        /// Только записывать: визиты видны, блокировки нет в любом режиме
+        /// Только логировать: визиты видны, блокировки нет в любом режиме
         var watch = false
     }
     var installed = false
@@ -128,7 +127,7 @@ struct ScannerStatus: Equatable, Sendable {
     var peers: [String] = []
     var lists: [String] = []
     var ntfy: NtfySettings?
-    /// Другие блокировщики сканеров на сервере (старые скрипты, traffic-guard)
+    /// Другие блокировщики сканеров на сервере (старый скрипт, traffic-guard, AntiScanner, ipset со «scan» в имени)
     var legacy: [String] = []
 
     init() {}
@@ -160,7 +159,7 @@ struct ScannerStatus: Equatable, Sendable {
         let n = j["ntfy"]
         if !n.isNull, !n["topic"].str.isEmpty {
             ntfy = NtfySettings(
-                url: n["url"].str, topic: n["topic"].str, hasToken: n["token"].bool, level: NtfyLevel(rawValue: n["level"].str) ?? .rkn)
+                url: n["url"].str, topic: n["topic"].str, level: NtfyLevel(rawValue: n["level"].str) ?? .rkn)
         }
     }
 

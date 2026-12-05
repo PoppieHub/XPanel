@@ -25,10 +25,10 @@ struct ScanVisitsCard: View {
     @State private var limit = 60
     @State private var query = ""
 
+    /// Шапка одной строкой, как в «Журнале»: заголовок слева, поиск и фильтр справа; на узком окне — ниже, со сжатием
     var body: some View {
         let list = visits.filter { filter.matches($0.source) && matches($0) }
         ListCard {
-            /// Одной строкой, как в «Журнале»: заголовок слева, поиск и фильтр справа; на узком окне — вторая строка целиком
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
                     title(list.count)

@@ -68,12 +68,7 @@ struct ScannersSummaryCard: View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
-                    ZStack {
-                        Circle().fill(Tone.danger.opacity(0.14))
-                        Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(
-                            Tone.danger)
-                    }
-                    .frame(width: 34, height: 34)
+                    ScanIcon(size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("scanners.summary.title").font(Typo.cardLabel).foregroundStyle(theme.current.ink)
                         Text(s.enabled ? L("scanners.summary.mode \(ScannerMonitor.modeTitle(s.mode))") : L("scanners.summary.off"))

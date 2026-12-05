@@ -102,6 +102,7 @@ extension PageHeader where Actions == EmptyView {
     }
 }
 
+/// Раскрывающийся блок. Содержимое — под заголовком, а не под стрелкой: видно, к чему оно относится
 struct Disclosure<Content: View>: View {
     @Environment(ThemeStore.self) var theme
     let title: String
@@ -128,7 +129,6 @@ struct Disclosure<Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            /// Под заголовком, а не под стрелкой: видно, к чему относится содержимое
             if isOpen { content.padding(.leading, 19) }
         }
     }

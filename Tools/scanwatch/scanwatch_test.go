@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -178,5 +179,57 @@ func TestWatchOnlySource(t *testing.T) {
 	d := defaultConfig()
 	if c.layout() == d.layout() {
 		t.Fatal("watch list changes the layout")
+	}
+}
+
+func TestParsePorts(t *testing.T) {
+	out := "tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:*\n" +
+		"tcp LISTEN 0 4096 127.0.0.1:56432 0.0.0.0:*\n" +
+		"tcp LISTEN 0 4096 [::]:443 [::]:*\n" +
+		"tcp LISTEN 0 4096 *:443 *:*\n" +
+		"udp UNCONN 0 0 *:443 *:*\n" +
+		"udp UNCONN 0 0 *:41234 *:*\n" +
+		"udp UNCONN 0 0 [::1]:53 [::]:*\n"
+	tcp, udp := parsePorts(out, 32768, 60999)
+	if fmt.Sprint(tcp) != "[22 443]" || fmt.Sprint(udp) != "[443]" {
+		t.Fatal(tcp, udp, "loopback-only and ephemeral UDP listeners are not services")
+	}
+}
+
+func TestParsePeers(t *testing.T) {
+	peers, ok := parsePeers([]byte(`["185.88.36.114", "10.0.0.0/8", "2a0c::1", "junk"]`))
+	if !ok || fmt.Sprint(peers) != "[185.88.36.114 2a0c::1]" {
+		t.Fatal(peers, "networks and junk are dropped: a network would exempt strangers")
+	}
+	if _, ok := parsePeers([]byte("not json")); ok {
+		t.Fatal("bad json")
+	}
+}
+
+func TestValidNtfy(t *testing.T) {
+	good := Ntfy{URL: "https://ntfy.sh", Topic: "xpanel-abc_1", Name: "Нидерланды"}
+	if !validNtfy(&good) {
+		t.Fatal("valid settings refused")
+	}
+	for _, bad := range []Ntfy{
+		{URL: "ftp://ntfy.sh", Topic: "a"}, {URL: "https://ntfy.sh", Topic: "a/b"}, {URL: "https://ntfy.sh", Topic: ""},
+		{URL: "https://ntfy.sh", Topic: "a", Name: "x\ny"},
+	} {
+		if validNtfy(&bad) {
+			t.Fatal("accepted", bad)
+		}
+	}
+}
+
+func TestRememberClient(t *testing.T) {
+	c := defaultConfig()
+	for i := 0; i < 12; i++ {
+		t.Setenv("SSH_CLIENT", fmt.Sprintf("192.0.2.%d 5000 22", i))
+		rememberClient(&c)
+	}
+	t.Setenv("SSH_CLIENT", "192.0.2.11 6000 22")
+	rememberClient(&c)
+	if len(c.Keep) != 10 || c.Keep[9] != "192.0.2.11" || c.Keep[0] != "192.0.2.2" {
+		t.Fatal(c.Keep, "last 10 distinct admin addresses")
 	}
 }

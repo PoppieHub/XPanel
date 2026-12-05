@@ -12,11 +12,10 @@ import (
 	"time"
 )
 
-// Ntfy is stored only on the server (config is 0600): XPanel sends it once over stdin and never logs it.
+// Ntfy is stored only on the server (config is 0600): XPanel sends the topic over stdin and never logs it.
 type Ntfy struct {
 	URL   string  `json:"url"`
 	Topic string  `json:"topic"`
-	Token string  `json:"token"`
 	Level string  `json:"level"`
 	Lang  string  `json:"lang"`
 	Name  string  `json:"name"`
@@ -48,7 +47,7 @@ var topicOK = func(s string) bool {
 	return true
 }
 
-// configureNtfy reads {url, topic, token, level, lang} from stdin; an empty topic turns notifications off.
+// configureNtfy reads {url, topic, level, lang, name} from stdin; an empty topic turns notifications off.
 func configureNtfy(c *Config) {
 	var n Ntfy
 	data, _ := io.ReadAll(io.LimitReader(os.Stdin, 4096))
@@ -60,19 +59,11 @@ func configureNtfy(c *Config) {
 		_ = run("systemctl", "disable", "--now", "xpanel-scanwatch-notify.timer")
 		return
 	}
-	u, err := url.Parse(n.URL)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || !topicOK(n.Topic) || len(n.Token) > 200 || len(n.Name) > 64 || strings.ContainsAny(n.Name, "\r\n") {
+	if !validNtfy(&n) {
 		fail(64, "bad ntfy settings")
 	}
 	if n.Level != "gov" && n.Level != "all" {
 		n.Level = "rkn"
-	}
-	// An empty token keeps the saved one for the same ntfy server; "-" removes it.
-	if n.Token == "" && c.Ntfy != nil && strings.TrimRight(c.Ntfy.URL, "/") == strings.TrimRight(n.URL, "/") {
-		n.Token = c.Ntfy.Token
-	}
-	if n.Token == "-" {
-		n.Token = ""
 	}
 	n.URL = strings.TrimRight(n.URL, "/")
 	n.Since = float64(time.Now().Unix())
@@ -96,14 +87,18 @@ func writeNotifyUnits() {
 	}
 }
 
+// validNtfy: an http(s) server, a topic of letters, digits, "-" and "_", a short one-line server name.
+func validNtfy(n *Ntfy) bool {
+	u, err := url.Parse(n.URL)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && topicOK(n.Topic) &&
+		len(n.Name) <= 64 && !strings.ContainsAny(n.Name, "\r\n")
+}
+
 func post(n *Ntfy, title, body string, priority string) error {
 	req, _ := http.NewRequest("POST", n.URL+"/"+n.Topic, strings.NewReader(body))
 	req.Header.Set("Title", title)
 	req.Header.Set("Tags", "satellite")
 	req.Header.Set("Priority", priority)
-	if n.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+n.Token)
-	}
 	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
 	if err != nil {
 		return err

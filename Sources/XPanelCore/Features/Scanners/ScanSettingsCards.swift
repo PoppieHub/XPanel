@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// Чьи адреса отслеживать: переключатель на каждый источник и что с ним делать — блокировать по режиму или только записывать
+/// Чьи адреса отслеживать: переключатель на каждый источник и что с ним делать — блокировать по режиму или только логировать
 struct ScanSourcesCard: View {
     @Environment(ThemeStore.self) var theme
     let monitor: ScannerMonitor
@@ -57,7 +57,7 @@ struct ScanSourcesCard: View {
     }
 }
 
-/// Свои правила: доверенные и заблокированные адреса, адреса XPanel, свои списки по ссылке
+/// Исключения и блокировка: свои правила, адреса XPanel и серверов, свои списки по ссылке
 struct ScanRulesCard: View {
     @Environment(ThemeStore.self) var theme
     let monitor: ScannerMonitor

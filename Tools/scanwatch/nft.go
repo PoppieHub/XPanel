@@ -56,8 +56,13 @@ func openPorts() (tcp, udp []int) {
 		return nil, nil
 	}
 	lo, hi := ephemeralRange()
+	return parsePorts(string(out), lo, hi)
+}
+
+// parsePorts reads "ss -Hlntu"; UDP listeners in the ephemeral range lo..hi are outgoing sockets, not services.
+func parsePorts(out string, lo, hi int) (tcp, udp []int) {
 	seen := map[string]bool{}
-	for _, line := range strings.Split(string(out), "\n") {
+	for _, line := range strings.Split(out, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 5 {
 			continue
@@ -256,7 +261,7 @@ func sourceChain(c *Config, src string) string {
 		return out
 	}
 	var rules []string
-	// A source set to "only record" never blocks, whatever the mode; own blocks always block.
+	// A source set to "only log" never blocks, whatever the mode; own blocks always block.
 	blocking := src == "manual" || c.Block && !has(c.Watch, src)
 	if c.Web && blocking && src != "manual" {
 		rules = append(rules, logRule("tcp dport { 80, 443 } ", "web")...)

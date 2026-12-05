@@ -6,7 +6,7 @@ private let statusJSON = #"""
     {"installed":true,"version":\#(ScanAgent.version),"enabled":true,"block":true,"web":true,"active":true,"updated":1796400000,"resume":0,
      "sources":{"rkn":{"on":true,"count":21},"gov":{"on":false,"count":2960},"auto":{"on":true,"count":3}},
      "counters":{"rkn":{"drop":12,"web":3},"scan":{"drop":5}},"allow":["203.0.113.50"],"deny":[],"keep":["192.0.2.10"],
-     "lists":[],"ntfy":{"url":"https://ntfy.sh","topic":"xpanel-abc","token":true,"level":"gov"},"legacy":[]}
+     "lists":[],"ntfy":{"url":"https://ntfy.sh","topic":"xpanel-abc","level":"gov"},"legacy":[]}
     """#
 
 private func hit(_ t: TimeInterval, _ ip: String, _ port: Int, _ src: ScanSource = .rkn, _ act: ScanAction = .drop, net: String = "")
@@ -37,14 +37,14 @@ private func monitor(
 func scannerTests() async {
     suite("Сканеры")
 
-    await test("статус агента: переключатели, источники, ntfy без токена в открытом виде") {
+    await test("статус агента: переключатели, источники, ntfy") {
         let s = ScannerStatus(JSON.parse(Data(statusJSON.utf8))!)
         check(s.installed && s.enabled && s.block && s.web)
         checkEqual(s.mode, .protect)
         checkEqual(s.sources[.gov]?.on, false)
         checkEqual(s.sources[.rkn]?.count, 21)
         checkEqual(s.blocked, 17)
-        checkEqual(s.ntfy?.hasToken, true)
+        checkEqual(s.ntfy?.topic, "xpanel-abc")
         checkEqual(s.ntfy?.level, .gov)
         checkEqual(ScannerStatus(JSON.parse(Data(#"{"installed":false,"legacy":["/usr/local/bin/traffic-guard"]}"#.utf8))!).legacy.count, 1)
     }
@@ -86,9 +86,9 @@ func scannerTests() async {
         checkEqual(ScannerCommand.events(since: -5).line.hasSuffix("events 0"), true)
         check(ScannerCommand.allow(ScanAddress("203.0.113.7")!).line.hasSuffix("allow '203.0.113.7'"))
         check(ScannerCommand.set(.block, false).line.hasSuffix("set block off"))
-        let secret = Data(#"{"topic":"secret-topic","token":"tk_secret"}"#.utf8)
+        let secret = Data(#"{"topic":"secret-topic"}"#.utf8)
         let ntfy = RemoteCommand.scanner(.ntfy(secret))
-        check(!ntfy.line.contains("secret"), "топик и токен не в командной строке")
+        check(!ntfy.line.contains("secret"), "топик не в командной строке")
         checkEqual(ntfy.input, secret)
         check(ntfy.separatesErrors, "JSON агента не смешивается с сообщениями ssh")
         check(RemoteCommand.scanner(.status).line.contains(#"{\"installed\":false"#), "без агента статус всё равно JSON")
@@ -224,6 +224,115 @@ func scannerTests() async {
         checkEqual(m.status.peers, ["127.0.0.1"])
         await m.refresh()
         checkEqual(sent.value.filter { if case .peers = $0 { true } else { false } }.count, 1, "список не поменялся — повторно не шлём")
+    }
+
+    await test("ssh-команда получает stdin целиком: агент и настройки ntfy не идут в командную строку") {
+        let r = await runTool("/bin/cat", [], input: Data("binary-bytes".utf8))
+        checkEqual(r.out, "binary-bytes")
+    }
+
+    await test("адрес сервера: IP как есть, имя — через резолвер") {
+        let ip = await HostAddresses.resolve("127.0.0.1")
+        checkEqual(ip, ["127.0.0.1"])
+        let local = await HostAddresses.resolve("localhost")
+        check(local.contains("127.0.0.1") || local.contains("::1"), "\(local)")
+    }
+
+    await test("история визитов переживает перезапуск: сохраняется и читается по серверу") {
+        let store = ScanStore(directory: tempDir("store"))
+        let id = UUID()
+        var snap = ScanStore.Snapshot()
+        snap.since = 42
+        snap.hits = [hit(1000, "185.224.228.17", 22)]
+        snap.notify = false
+        store.save(id, snap)
+        let back = store.load(id)
+        checkEqual(back.since, 42)
+        checkEqual(back.hits.first?.ip, "185.224.228.17")
+        checkEqual(back.notify, false)
+        store.remove(id)
+        checkEqual(store.load(id).hits.count, 0)
+    }
+
+    await test("уведомление о РКН: о новом визите — да, о накопленных при первом опросе — нет") {
+        var events = #"{"now":1796415900,"events":[[1796415000,"185.224.228.17",22,"tcp","rkn","drop","",""]]}"#
+        let (m, _, ses) = monitor { c in
+            if case .events = c { return ProcResult(code: 0, out: events) }
+            return ProcResult(code: 0, out: statusJSON)
+        }
+        defer { withExtendedLifetime(ses) {} }
+        var notified: [ScanVisit] = []
+        ScannerMonitor.onRKNVisit = { _, v in notified.append(v) }
+        defer { ScannerMonitor.onRKNVisit = nil }
+        await m.refresh()
+        checkEqual(notified.count, 0, "первый опрос приносит историю — это не новость")
+        let now = Int(Date().timeIntervalSince1970)
+        events = #"{"now":\#(now),"events":[[\#(now - 5),"185.224.229.9",443,"tcp","rkn","web","",""]]}"#
+        await m.sync()
+        checkEqual(notified.count, 1)
+        checkEqual(notified.first?.addresses, ["185.224.229.9"])
+        checkEqual(m.unseenRKN, 2, "раздел не открыт — оба визита непросмотрены")
+        m.markSeen()
+        checkEqual(m.unseenRKN, 0)
+    }
+
+    await test("«только логировать»: сервер отказал — переключатель возвращается назад") {
+        let (m, _, ses) = monitor { c in
+            if case .watch = c { return ProcResult(code: 1, out: "XPS_ERROR nft: boom") }
+            return ProcResult(code: 0, out: statusJSON)
+        }
+        defer { withExtendedLifetime(ses) {} }
+        await m.refresh()
+        await m.setWatch(.rkn, true)
+        checkEqual(m.status.sources[.rkn]?.watch, false)
+        checkEqual(ses.toast?.isError, true)
+    }
+
+    await test("удаление агента стирает и историю на этом Mac") {
+        var installed = true
+        let now = Int(Date().timeIntervalSince1970)
+        let (m, _, ses) = monitor { c in
+            if case .uninstall = c { installed = false }
+            if case .events = c {
+                return ProcResult(code: 0, out: #"{"now":\#(now),"events":[[\#(now - 60),"1.2.3.4",22,"tcp","scan","drop","",""]]}"#)
+            }
+            return ProcResult(code: 0, out: installed ? statusJSON : #"{"installed":false}"#)
+        }
+        defer { withExtendedLifetime(ses) {} }
+        await m.refresh()
+        check(!m.visits.isEmpty)
+        await m.uninstall()
+        checkEqual(m.phase, .notInstalled)
+        check(m.visits.isEmpty)
+    }
+
+    await test("управление для ИИ: состояние агента, режим с проверкой значения, удаление только с согласия человека") {
+        let (ses, _, s) = await readySession()
+        defer { ses.shutdown() }
+        var current = statusJSON
+        ses.remote = { c in
+            if case .scanner(.set(.web, false)) = c { current = current.replacingOccurrences(of: #""web":true"#, with: #""web":false"#) }
+            if case .scanner(.events) = c { return ProcResult(code: 0, out: #"{"now":1,"events":[]}"#) }
+            return ProcResult(code: 0, out: current)
+        }
+        let store = ServerStore(load: false, defaults: UserDefaults(suiteName: "xpanel.tests.scan.\(UUID().uuidString)")!)
+        store.upsert(s)
+        let tunnels = TunnelManager()
+        tunnels.tunnel(for: store.servers[0]).attachPreview(ses)
+        func rpc(_ api: ControlAPI, _ method: String, _ params: [String: Any]) async -> JSON {
+            let req = try! JSONSerialization.data(withJSONObject: ["id": 1, "method": method, "params": params])
+            return JSON.parse(await api.respond(req)) ?? .null
+        }
+        let api = ControlAPI(store: store, tunnels: tunnels, confirm: { _, _, _ in false })
+        let st = await rpc(api, "scanner_status", ["server": s.id.uuidString])
+        checkEqual(st["result"]["installed"].bool, true)
+        checkEqual(st["result"]["mode"].str, "protect")
+        let bad = await rpc(api, "scanner_set", ["server": s.id.uuidString, "mode": "nuke"])
+        checkEqual(bad["error"]["code"].str, "invalid")
+        let strict = await rpc(api, "scanner_set", ["server": s.id.uuidString, "mode": "strict"])
+        checkEqual(strict["result"]["mode"].str, "strict")
+        let declined = await rpc(api, "scanner_uninstall", ["server": s.id.uuidString])
+        checkEqual(declined["error"]["code"].str, "declined", "без согласия человека агент не удаляется")
     }
 
     await test("версия агента в приложении совпадает с Go-исходником") {

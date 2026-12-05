@@ -1,7 +1,7 @@
 import Foundation
 
 /// Команды агента сканеров. В удалённый шелл попадают фиксированные строки, проверенные числа и адреса
-/// (ScanAddress, RemoteURL); секреты ntfy и сам агент идут через stdin
+/// (ScanAddress, RemoteURL); топик ntfy, адреса серверов и сам агент идут через stdin
 enum ScannerCommand: Equatable, Sendable {
     case arch, status, update, uninstall, ntfyTest
     case events(since: Int)
@@ -9,11 +9,11 @@ enum ScannerCommand: Equatable, Sendable {
     case set(ScannerSwitch, Bool)
     case allow(ScanAddress), deny(ScanAddress), forget(ScanAddress)
     case listAdd(RemoteURL), listRemove(RemoteURL)
-    /// Источник «только записывать»: визиты видны, блокировки нет
+    /// Источник «только логировать»: визиты видны, блокировки нет
     case watch(ScanSource, Bool)
     /// Адреса серверов XPanel (JSON в stdin): их агент не блокирует
     case peers(Data)
-    /// JSON настроек ntfy в stdin: топик и токен не появляются в списке процессов
+    /// JSON настроек ntfy в stdin: топик не появляется в списке процессов
     case ntfy(Data)
 
     static let bin = "/usr/local/sbin/xpanel-scanwatch"

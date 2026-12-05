@@ -12,17 +12,27 @@ import (
 
 // setPeers reads the addresses of every server in XPanel from stdin: servers of one owner never block each other.
 func setPeers(c *Config) {
-	var list []string
 	data, _ := io.ReadAll(io.LimitReader(os.Stdin, 64<<10))
-	if json.Unmarshal(data, &list) != nil || len(list) > 500 {
+	peers, ok := parsePeers(data)
+	if !ok {
 		fail(64, "bad peers")
 	}
-	c.Peers = []string{}
+	c.Peers = peers
+}
+
+// parsePeers keeps single addresses only: a network here would exempt strangers too.
+func parsePeers(data []byte) ([]string, bool) {
+	var list []string
+	if json.Unmarshal(data, &list) != nil || len(list) > 500 {
+		return nil, false
+	}
+	out := []string{}
 	for _, s := range list {
 		if r, ok := parseRange(s); ok && r.Lo == r.Hi {
-			c.Peers = append(c.Peers, r.Lo.String())
+			out = append(out, r.Lo.String())
 		}
 	}
+	return out, true
 }
 
 func has(list []string, s string) bool {

@@ -59,7 +59,7 @@ struct ScanStore: Sendable {
 
 /// Агент сканеров для Linux: собирается из Tools/scanwatch в ресурсы приложения (build.sh)
 enum ScanAgent {
-    /// Совпадает с `version` в Tools/scanwatch/main.go: на сервере старее — предлагаем обновить
+    /// Совпадает с `version` в Tools/scanwatch/main.go: на сервере старее — XPanel обновляет агент сам
     static let version = 8
 
     static func binary(_ arch: ScanArch) -> Data? {

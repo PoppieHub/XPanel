@@ -142,3 +142,18 @@ enum ScanText {
         return L("scanners.place \(a.count) \(network(v.network))")
     }
 }
+
+/// Значок раздела в красном круге: виджет на «Обзоре», экран установки
+struct ScanIcon: View {
+    var size: CGFloat = 34
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Tone.danger.opacity(0.14))
+            Image(systemName: PanelSession.Tab.scanners.icon).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(
+                Tone.danger)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
