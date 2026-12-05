@@ -14,7 +14,8 @@ struct SectionList: View {
             ForEach(PanelSession.Tab.allCases) { t in
                 SectionRow(
                     tab: t, selected: ready && session.tab == t && ui.route == .panel(serverID),
-                    count: count(t), enabled: ready, compact: compact
+                    count: count(t), enabled: ready, compact: compact,
+                    alert: t == .scanners ? session.scanners.unseenRKN : 0
                 )
                 .pressable(t.title, id: "tab:\(t.rawValue)", selected: ready && session.tab == t && ui.route == .panel(serverID)) {
                     guard ready else { return }
@@ -55,10 +56,13 @@ struct SectionRow: View {
     let count: String?
     let enabled: Bool
     var compact = false
+    /// Непросмотренные визиты РКН: красный счётчик вместо обычного числа
+    var alert = 0
 
     var body: some View {
         if compact {
             Image(systemName: tab.icon)
+                .iconBadge(alert > 0, color: Tone.danger)
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(selected ? theme.current.accent : theme.current.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -84,7 +88,9 @@ struct SectionRow: View {
                 .font(Typo.navItem(selected: selected))
                 .foregroundStyle(theme.current.ink)
             Spacer(minLength: 0)
-            if let count {
+            if alert > 0 {
+                Badge(kind: .count(alert), color: Tone.danger).accessibilityLabel(Text("scanners.sidebar.newVisit"))
+            } else if let count {
                 Text(count)
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(theme.current.muted)

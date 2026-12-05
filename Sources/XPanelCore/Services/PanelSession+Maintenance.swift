@@ -8,6 +8,7 @@ enum RemoteCommand: Equatable {
     case startPanel, stopPanel
     /// Файл подписки: см. `downloadConfig`
     case fetch(RemoteURL)
+    case scanner(ScannerCommand)
 
     /// В удалённый шелл попадают только фиксированные строки и адрес, уже проверенный `RemoteURL`
     var line: String {
@@ -15,12 +16,26 @@ enum RemoteCommand: Equatable {
         case .startPanel: "x-ui start"
         case .stopPanel: "x-ui stop"
         case .fetch(let url): "curl -fsS --max-time 20 --max-filesize 10000000 --proto =http,https -- '\(url.value)'"
+        case .scanner(let c): c.line
         }
     }
 
-    /// Файл идёт в stdout отдельно от сообщений ssh и curl
+    /// Файл и JSON агента идут в stdout отдельно от сообщений ssh, curl и sudo
     var separatesErrors: Bool {
-        if case .fetch = self { true } else { false }
+        switch self {
+        case .fetch, .scanner: true
+        default: false
+        }
+    }
+
+    var timeout: TimeInterval {
+        if case .scanner(let c) = self { return c.timeout }
+        return 60
+    }
+
+    var input: Data? {
+        if case .scanner(let c) = self { return c.input }
+        return nil
     }
 }
 

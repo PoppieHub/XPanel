@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var observers: [NSObjectProtocol] = []
     private var sigSource: DispatchSourceSignal?
     private var menuObserver: NSObjectProtocol?
+    private var focusMonitor: Any?
 
     /// «Вид» управляет тулбаром и боковой панелью, которых в приложении нет.
     /// Меню «Вид» узнаём по командам, а не по заголовку: заголовок AppKit переводит на язык системы, а не XPanel.
@@ -90,7 +91,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sigSource = src
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        ScannerNotifications.install()
+        focusMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated { Self.resignFocusOutsideText(event) }
+            return event
+        }
     }
+    /// Щелчок мимо поля ввода снимает с него фокус: в SwiftUI на macOS он иначе остаётся в поле (курсор мигает, Esc и стрелки уходят туда)
+    private static func resignFocusOutsideText(_ event: NSEvent) {
+        guard let w = event.window, w.firstResponder is NSTextView, let content = w.contentView else { return }
+        var v = content.hitTest(content.convert(event.locationInWindow, from: nil))
+        while let view = v {
+            if view is NSTextField || view is NSTextView { return }
+            v = view.superview
+        }
+        w.makeFirstResponder(nil)
+    }
+
     /// Наблюдатели с очередью .main вызываются на главном потоке, но тип замыкания этого не выражает
     private func observe(
         _ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor () -> Void
@@ -181,6 +198,8 @@ struct XPanelApp: App {
         .onAppear {
             theme.apply()
             updates.start()
+            let s = store
+            ScannerMonitor.servers = { s.servers }
             let t = tunnels
             appDelegate.onTerminate = {
                 MainActor.assumeIsolated {

@@ -47,6 +47,7 @@ FRAMEWORK="$APP/Contents/Frameworks/Sparkle.framework"
 ditto "$SPARKLE/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$FRAMEWORK"
 cp "$SPARKLE/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 cp LICENSE "$APP/Contents/Resources/XPanel-LICENSE.txt"
+./Tools/scanwatch/build.sh "$APP/Contents/Resources/scanwatch"
 
 PLIST="$APP/Contents/Info.plist"
 if [ -n "${XPANEL_RELEASE_VERSION:-}" ]; then

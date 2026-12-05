@@ -15,6 +15,7 @@ struct OverviewView: View {
                     VStack(alignment: .leading, spacing: Space.gap) {
                         resourceTiles(s)
                         NetworkCard(session: session, status: s)
+                        if session.scanners.phase == .ready { ScannersSummaryCard(session: session, monitor: session.scanners) }
                         serviceCards(s)
                     }
                     .onGeometryChange(for: CGFloat.self) {

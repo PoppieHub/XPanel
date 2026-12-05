@@ -55,6 +55,7 @@ struct PanelRoot: View {
         case .inbounds: InboundsView(session: session, notice: notice)
         case .clients: ClientsView(session: session, notice: notice)
         case .overview: withNotice(notice, OverviewView(session: session))
+        case .scanners: ScannersView(session: session, monitor: session.scanners, notice: notice)
         case .logs: withNotice(notice, LogsView(session: session))
         case .web: withNotice(notice, WebPanelView(session: session))
         }

@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 /// Вместо системного .inspector: тот добавлял тулбар окна (сдвигал раскладку) и падал при закрытии.
+/// Основная часть — с minWidth 0 и обрезкой: широкое содержимое страницы не выталкивает панель за край окна.
 struct SidePanelHost<Item, Main: View, Panel: View>: View {
     @Environment(ThemeStore.self) var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,7 +19,7 @@ struct SidePanelHost<Item, Main: View, Panel: View>: View {
             let overlay = g.size.width < preferredWidth + 520
             ZStack(alignment: .trailing) {
                 HStack(spacing: 0) {
-                    main.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    main.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).clipped()
                     Color.clear.frame(width: overlay ? 0 : preferredWidth)
                 }
                 .zIndex(0)

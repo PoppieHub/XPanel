@@ -71,6 +71,10 @@ enum SelfShot {
             steps.append(("exposed", .panel(s.id))); steps.append(("stopped", .panel(s.id))); steps.append(("starting", .panel(s.id)))
             steps.append(("login", .panel(s.id)))
             steps.append(("too-old", .panel(s.id)))
+            steps.append(("scanners", .panel(s.id))); steps.append(("scanner-visit", .panel(s.id)));
+            steps.append(("scanners-intro", .panel(s.id)))
+            steps.append(("scanners-settings", .panel(s.id))); steps.append(("scanner-visit-exposed", .panel(s.id)));
+            steps.append(("newreality-json", .panel(s.id)))
             if store.servers.count > 1 { steps.append(("events-empty", .events(store.servers[1].id))) }
             steps.append(("symbols", .serverSettings(s.id)))
         }
@@ -134,6 +138,16 @@ enum SelfShot {
                 tunnels.tunnel(for: s).panel?.tab = .overview
             }
             if steps[i].0.hasPrefix("logs"), let s = store.servers.first { tunnels.tunnel(for: s).panel?.tab = .logs }
+            ScannersView.openFirstOnAppear = steps[i].0.hasPrefix("scanner-visit")
+            ScannersView.openSettingsOnAppear = steps[i].0.hasPrefix("scanners-settings")
+            ScanRulesCard.openKeepOnAppear = steps[i].0.hasPrefix("scanners-settings")
+            InboundEditorModel.openJSONOnAppear = steps[i].0.hasPrefix("newreality-json")
+            if steps[i].0.hasPrefix("panel"), let s = store.servers.first { tunnels.tunnel(for: s).panel?.loadScannersPreview() }
+            if steps[i].0.hasPrefix("scanner"), let s = store.servers.first, let p = tunnels.tunnel(for: s).panel {
+                p.loadScannersPreview(installed: !steps[i].0.hasPrefix("scanners-intro"))
+                p.tab = .overview
+                DispatchQueue.main.async { p.tab = .scanners }
+            }
             if let s = store.servers.first {
                 let name = steps[i].0
                 tunnels.tunnel(for: s).panelExposed = name.hasPrefix("exposed") || name.contains("-exposed")

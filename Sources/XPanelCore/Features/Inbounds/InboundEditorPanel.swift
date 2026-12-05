@@ -5,7 +5,9 @@ import SwiftUI
 @Observable
 final class InboundEditorModel {
     var draft = InboundDraft()
-    var showJSON = false
+    var showJSON = InboundEditorModel.openJSONOnAppear
+    /// Снимки окна: блок JSON раскрыт
+    nonisolated(unsafe) static var openJSONOnAppear = false
     var busy = false
 }
 
