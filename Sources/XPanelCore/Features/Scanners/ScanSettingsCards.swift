@@ -67,6 +67,7 @@ struct ScanRulesCard: View {
     /// Снимки окна: аккордеон с адресами открыт
     nonisolated(unsafe) static var openKeepOnAppear = false
     @State private var allKeep = false
+    @State private var addingList: String?
 
     var body: some View {
         let s = monitor.status
@@ -101,16 +102,24 @@ struct ScanRulesCard: View {
                     }
                 }
                 RowDivider(inset: 0)
-                let url = URL(string: listURL).flatMap(RemoteURL.init)
+                let url = Self.listURL(listURL)
                 Field(
                     L("scanners.lists.title"), hint: L("scanners.lists.hint"),
-                    error: !listURL.isEmpty && (url == nil || !listURL.hasPrefix("https://")) ? L("scanners.lists.error") : nil
+                    error: !listURL.isEmpty && url == nil ? L("scanners.lists.error") : nil
                 ) {
                     HStack(spacing: 8) {
                         TextField("", text: $listURL, prompt: Text(verbatim: "https://example.com/list.txt")).textFieldStyle(.plain)
                             .font(Typo.mono).inputChrome(theme.current)
-                        Button("scanners.lists.add") { if let u = url { listURL = ""; Task { await monitor.addList(u) } } }
-                            .disabled(url == nil || !listURL.hasPrefix("https://"))
+                        Button("scanners.lists.add") {
+                            guard let u = url else { return }
+                            listURL = ""
+                            addingList = u.value
+                            Task {
+                                await monitor.addList(u)
+                                addingList = nil
+                            }
+                        }
+                        .disabled(url == nil).loading(addingList != nil)
                     }
                 }
                 ForEach(s.lists, id: \.self) { l in
@@ -124,6 +133,11 @@ struct ScanRulesCard: View {
                 }
             }
         }
+    }
+
+    /// Агент берёт списки только по HTTPS
+    static func listURL(_ s: String) -> RemoteURL? {
+        s.hasPrefix("https://") ? URL(string: s).flatMap(RemoteURL.init) : nil
     }
 
     /// Адресов может быть десятки: плашками в несколько колонок, сначала 12, остальные — по кнопке

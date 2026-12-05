@@ -27,7 +27,8 @@ struct ScanVisitsCard: View {
 
     /// Шапка одной строкой, как в «Журнале»: заголовок слева, поиск и фильтр справа; на узком окне — ниже, со сжатием
     var body: some View {
-        let list = visits.filter { filter.matches($0.source) && matches($0) }
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let list = visits.filter { filter.matches($0.source) && matches($0, q) }
         ListCard {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
@@ -81,8 +82,7 @@ struct ScanVisitsCard: View {
     }
 
     /// Поиск по адресу, сети, владельцу (censys, CMU_GRCHC) и порту
-    private func matches(_ v: ScanVisit) -> Bool {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+    private func matches(_ v: ScanVisit, _ q: String) -> Bool {
         guard !q.isEmpty else { return true }
         return v.addresses.contains { $0.contains(q) } || ScanText.network(v.network).lowercased().contains(q)
             || v.label.lowercased().contains(q) || v.ports.contains { String($0) == q }

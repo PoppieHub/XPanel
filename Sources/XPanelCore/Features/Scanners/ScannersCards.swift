@@ -95,17 +95,11 @@ struct ScannersSummaryCard: View {
                         .init(
                             id: "day", title: L("scanners.summary.day"), value: L("scanners.visits.count \(visits.count)"),
                             color: theme.current.muted,
-                            marks: visits.map { v in
-                                .init(
-                                    start: max(0, v.start.timeIntervalSince(window.from) / ScanPeriod.day.length),
-                                    end: min(1, v.end.timeIntervalSince(window.from) / ScanPeriod.day.length), id: v.id,
-                                    color: ScanText.color(v.source, theme.current))
+                            marks: visits.map {
+                                ScanText.mark($0, from: window.from, period: .day, color: ScanText.color($0.source, theme.current))
                             })
                     ],
-                    ticks: (0..<ScanPeriod.day.ticks).map { i in
-                        ScanText.time.string(
-                            from: window.from.addingTimeInterval(ScanPeriod.day.length * Double(i) / Double(ScanPeriod.day.ticks - 1)))
-                    },
+                    ticks: ScanText.ticks(.day, from: window.from),
                     labelWidth: 110,
                     tooltip: { id in visits.first { $0.id == id }.map(ScanText.tip) },
                     onSelect: { _ in session.tab = .scanners })

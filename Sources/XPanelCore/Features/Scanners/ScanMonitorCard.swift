@@ -27,7 +27,7 @@ struct ScanMonitorCard: View {
                     }
                 }
                 TimelineLanes(
-                    lanes: lanes(from: from), ticks: ticks(from: from),
+                    lanes: lanes(from: from), ticks: ScanText.ticks(period, from: from),
                     tooltip: { id in byID[id].map(ScanText.tip) },
                     onSelect: { id in if let v = byID[id] { onSelect(v) } },
                     selected: selected)
@@ -46,25 +46,14 @@ struct ScanMonitorCard: View {
 
     /// РКН и госорганы — всегда (пустая дорожка тоже ответ), остальные — когда были визиты
     private func lanes(from: Date) -> [TimelineLanes.Lane] {
-        let len = period.length
         return ScanText.order.compactMap { s in
             let items = visits.filter { $0.source == s }
             guard s == .rkn || s == .gov || !items.isEmpty else { return nil }
-            let marks = items.map { v in
-                TimelineLanes.Mark(
-                    start: max(0, v.start.timeIntervalSince(from) / len), end: min(1, v.end.timeIntervalSince(from) / len), id: v.id)
-            }
+            let marks = items.map { ScanText.mark($0, from: from, period: period) }
             return TimelineLanes.Lane(
                 id: s.rawValue, title: ScanText.source(s),
                 value: items.isEmpty ? L("scanners.monitor.none") : L("scanners.visits.count \(items.count)"),
                 color: ScanText.color(s, theme.current), marks: marks)
-        }
-    }
-
-    private func ticks(from: Date) -> [String] {
-        (0..<period.ticks).map { i in
-            let d = from.addingTimeInterval(period.length * Double(i) / Double(period.ticks - 1))
-            return period == .day ? ScanText.time.string(from: d) : ScanText.shortDay.string(from: d)
         }
     }
 

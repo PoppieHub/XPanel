@@ -135,6 +135,21 @@ enum ScanText {
         return [t, source(v.source), place(v), action(v.outcome).lowercased()].joined(separator: ", ")
     }
 
+    /// Метка визита на шкале периода, начатой в from: доли шкалы, обрезанные по её краям
+    static func mark(_ v: ScanVisit, from: Date, period: ScanPeriod, color: Color? = nil) -> TimelineLanes.Mark {
+        TimelineLanes.Mark(
+            start: max(0, v.start.timeIntervalSince(from) / period.length), end: min(1, v.end.timeIntervalSince(from) / period.length),
+            id: v.id, color: color)
+    }
+
+    /// Подписи делений шкалы: время для суток, дата для недели и месяца
+    static func ticks(_ period: ScanPeriod, from: Date) -> [String] {
+        (0..<period.ticks).map { i in
+            let d = from.addingTimeInterval(period.length * Double(i) / Double(period.ticks - 1))
+            return period == .day ? time.string(from: d) : shortDay.string(from: d)
+        }
+    }
+
     /// Где был визит: адрес или «3 адреса в 185.224.228.0/22»
     static func place(_ v: ScanVisit) -> String {
         let a = v.addresses

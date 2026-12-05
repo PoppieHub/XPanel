@@ -26,7 +26,8 @@ struct ScannersView: View {
                 content
             }
         } panel: { v in
-            ScanVisitPanel(visit: v, monitor: monitor) { selected = nil }
+            /// Визит может расти, пока сканер стучится: в панели — свежая версия из монитора
+            ScanVisitPanel(visit: monitor.visits.first { $0.id == v.id } ?? v, monitor: monitor) { selected = nil }
         }
         .onAppear {
             monitor.isOpen = true
@@ -144,9 +145,15 @@ struct ScannersView: View {
                 Button("scanners.notice.update") { Task { await monitor.install() } }.loading(monitor.busy(.install))
             }
         }
-        if !s.legacy.isEmpty {
-            Notice(kind: .info, title: L("scanners.notice.legacy"), message: s.legacy.joined(separator: ", "))
-        }
+        ScanLegacyNotice(legacy: s.legacy)
+    }
+}
+
+/// Другой блок сканеров на сервере: что найдено и чем это мешает
+struct ScanLegacyNotice: View {
+    let legacy: [String]
+    var body: some View {
+        if !legacy.isEmpty { Notice(kind: .info, title: L("scanners.notice.legacy"), message: legacy.joined(separator: ", ")) }
     }
 }
 
@@ -173,10 +180,7 @@ struct ScannersIntro: View {
                         feature("bell", L("scanners.intro.notify"), L("scanners.intro.notifyHint"))
                         feature("leaf", L("scanners.intro.light"), L("scanners.intro.lightHint"))
                     }
-                    if !monitor.status.legacy.isEmpty {
-                        Notice(
-                            kind: .info, title: L("scanners.notice.legacy"), message: monitor.status.legacy.joined(separator: ", "))
-                    }
+                    ScanLegacyNotice(legacy: monitor.status.legacy)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 14) {
                             install; note
