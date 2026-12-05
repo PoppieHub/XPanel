@@ -17,8 +17,9 @@ struct SidePanelHost<Item, Main: View, Panel: View>: View {
             let preferredWidth = item == nil ? 0 : width
             let overlay = g.size.width < preferredWidth + 520
             ZStack(alignment: .trailing) {
+                /// minWidth 0 и обрезка: широкое содержимое страницы не выталкивает панель за край окна
                 HStack(spacing: 0) {
-                    main.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    main.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).clipped()
                     Color.clear.frame(width: overlay ? 0 : preferredWidth)
                 }
                 .zIndex(0)

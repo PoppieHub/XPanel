@@ -92,6 +92,6 @@ enum L10nKeys {
     static let areas = [
         "common", "app", "lock", "sidebar", "welcome", "server", "connect", "panel", "overview",
         "xray", "service", "inbounds", "clients", "access", "tariffs", "renew", "logs", "events",
-        "settings", "updates", "web", "errors", "ssh", "fmt", "presets", "ds",
+        "settings", "updates", "web", "errors", "ssh", "fmt", "presets", "ds", "scanners",
     ]
 }

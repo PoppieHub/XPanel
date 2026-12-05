@@ -9,11 +9,12 @@ func mcpTests() async {
     let names = [
         "list_servers", "add_server", "connect_server", "disconnect_server", "server_status", "list_inbounds", "list_clients",
         "list_tariffs", "issue_access", "renew_client", "set_client_enabled", "delete_client", "restart_xray", "stop_xray",
+        "scanner_status", "scanner_install", "scanner_set", "scanner_uninstall",
     ]
     await test("MCP: инструмент на каждый метод управления, без лишних") {
         checkEqual(MCPTool.all.map(\.method), ControlMethod.allCases)
     }
-    await test("MCP: схемы 14 инструментов и проверка аргументов") {
+    await test("MCP: схемы 18 инструментов и проверка аргументов") {
         let tools = Dictionary(uniqueKeysWithValues: MCPTool.all.map { ($0.name, $0) })
         checkEqual(Set(tools.keys), Set(names))
         check(tools["set_client_enabled"]?.argumentError(["server": "Test", "email": "alice", "enabled": 1]) != nil)

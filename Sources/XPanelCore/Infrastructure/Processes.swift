@@ -11,22 +11,24 @@ struct ProcResult {
 /// Запуск утилиты без шелла: аргументы передаются массивом.
 /// Ожидание процесса блокирует поток — поэтому на GCD, а не в пуле Swift Concurrency (он размером с число ядер).
 func runTool(
-    _ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:], separateErrors: Bool = false
+    _ path: String, _ args: [String], timeout: TimeInterval = 20, env extra: [String: String] = [:], separateErrors: Bool = false,
+    input: Data? = nil
 ) async -> ProcResult {
     await withCheckedContinuation { c in
         DispatchQueue.global(qos: .userInitiated).async {
-            c.resume(returning: runToolBlocking(path, args, timeout: timeout, env: extra, separateErrors: separateErrors))
+            c.resume(returning: runToolBlocking(path, args, timeout: timeout, env: extra, separateErrors: separateErrors, input: input))
         }
     }
 }
 
 private func runToolBlocking(
-    _ path: String, _ args: [String], timeout: TimeInterval, env extra: [String: String], separateErrors: Bool
+    _ path: String, _ args: [String], timeout: TimeInterval, env extra: [String: String], separateErrors: Bool, input: Data?
 ) -> ProcResult {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: path)
     p.arguments = args
-    p.standardInput = FileHandle.nullDevice
+    let inPipe = Pipe()
+    p.standardInput = input == nil ? FileHandle.nullDevice : inPipe
     let pipe = Pipe()
     let errPipe = Pipe()
     p.standardOutput = pipe
@@ -34,6 +36,13 @@ private func runToolBlocking(
     p.environment = AskpassChannel.processEnvironment(adding: extra)
     do { try p.run() } catch { return ProcResult(code: -1, out: error.localizedDescription) }
     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if p.isRunning { p.terminate() } }
+    if let input {
+        /// Запись в своём потоке: процесс читает stdin, пока мы читаем его вывод, иначе оба ждут друг друга
+        DispatchQueue.global().async {
+            try? inPipe.fileHandleForWriting.write(contentsOf: input)
+            try? inPipe.fileHandleForWriting.close()
+        }
+    }
     let errors = Locked(Data())
     let group = DispatchGroup()
     if separateErrors {

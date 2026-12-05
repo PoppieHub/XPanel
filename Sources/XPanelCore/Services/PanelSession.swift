@@ -15,13 +15,14 @@ final class PanelSession {
         case outdated
     }
     enum Tab: String, CaseIterable, Identifiable {
-        case overview, inbounds, clients, logs, web
+        case overview, inbounds, clients, scanners, logs, web
         var id: String { rawValue }
         var title: String {
             switch self {
             case .overview: return L("service.tab.overview")
             case .inbounds: return L("service.tab.inbounds")
             case .clients: return L("service.tab.clients")
+            case .scanners: return L("service.tab.scanners")
             case .logs: return L("service.tab.logs")
             case .web: return L("service.tab.web")
             }
@@ -31,6 +32,7 @@ final class PanelSession {
             case .overview: return "gauge.with.dots.needle.67percent"
             case .inbounds: return "point.3.connected.trianglepath.dotted"
             case .clients: return "person.2"
+            case .scanners: return "dot.radiowaves.left.and.right"
             case .logs: return "text.alignleft"
             case .web: return "globe"
             }
@@ -84,6 +86,7 @@ final class PanelSession {
 
     /// Объекты интерфейса с временем жизни сессии (веб-панель); сервис не знает их типов.
     @ObservationIgnored var attachments: [String: SessionAttachment] = [:]
+    @ObservationIgnored let scanners = ScannerMonitor()
 
     func log(_ level: LogEvent.Level, _ text: String) { EventLog.shared.add(server.id, level, text) }
 
@@ -91,6 +94,7 @@ final class PanelSession {
         self.server = server
         self.host = host
         self.api = api ?? PanelAPI(base: server.panelURL)
+        scanners.session = self
     }
 
     deinit { pollTask?.cancel() }
@@ -143,6 +147,7 @@ final class PanelSession {
 
     func shutdown() {
         stopPolling()
+        scanners.stop()
         api.invalidate()
         attachments.removeAll()
     }

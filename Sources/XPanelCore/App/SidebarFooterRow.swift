@@ -11,13 +11,7 @@ struct FooterRow: View {
         HStack(spacing: 9) {
             Image(systemName: icon).font(compact ? .system(size: 14, weight: .medium) : Typo.navIcon)
                 .foregroundStyle(selected ? theme.current.accent : theme.current.muted)
-                .overlay(alignment: .topTrailing) {
-                    if badge {
-                        StatusDot(color: theme.current.accent)
-                            .overlay { Circle().stroke(theme.current.sidebar, lineWidth: 1.5) }
-                            .offset(x: 2, y: -2)
-                    }
-                }
+                .iconBadge(badge)
                 .frame(width: 18)
             if !compact {
                 Text(title).font(Typo.navItem(selected: selected))

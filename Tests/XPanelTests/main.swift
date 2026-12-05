@@ -7,6 +7,7 @@ let sandbox = tempDir("sandbox")
 AppPaths.support = sandbox
 Secrets.memoryOnly = true
 TariffStore.suiteName = "xpanel.tests.tariffs"
+ScannerMonitor.firstDelay = .seconds(3600)
 await MainActor.run { EventLog.shared = EventLog(directory: sandbox.appendingPathComponent("events")) }
 
 let started = Date()
@@ -17,6 +18,7 @@ await shareLinkTests()
 await tariffTests()
 await stateSyncTests()
 await maintenanceTests()
+await scannerTests()
 await securityTests()
 await apiTests()
 await sessionTests()

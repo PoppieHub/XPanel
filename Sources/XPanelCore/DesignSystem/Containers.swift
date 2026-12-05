@@ -128,7 +128,8 @@ struct Disclosure<Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if isOpen { content }
+            /// Под заголовком, а не под стрелкой: видно, к чему относится содержимое
+            if isOpen { content.padding(.leading, 19) }
         }
     }
 }

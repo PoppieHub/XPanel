@@ -52,7 +52,7 @@ extension Tunnel {
     func runRemote(_ command: RemoteCommand) async -> ProcResult {
         guard let auth = authEnvironment() else { return ProcResult(code: -1, out: L("ssh.noPassword")) }
         return await runTool(
-            "/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: 60, env: auth,
-            separateErrors: command.separatesErrors)
+            "/usr/bin/ssh", Self.execArguments(for: server, command: command), timeout: command.timeout, env: auth,
+            separateErrors: command.separatesErrors, input: command.input)
     }
 }

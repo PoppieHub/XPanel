@@ -41,6 +41,8 @@ struct Segmented<T: Hashable>: View {
     @State private var hovered: T?
     @Binding var selection: T
     let options: [(T, String)]
+    /// Высота сегмента: 26 — в шапке, 30 — в одну строку с полем ввода (тогда оба по 34)
+    var height: CGFloat = 26
 
     var body: some View {
         HStack(spacing: 2) {
@@ -50,7 +52,7 @@ struct Segmented<T: Hashable>: View {
                     .font(.system(size: 12.5, weight: on ? .semibold : .medium))
                     .foregroundStyle(on ? theme.current.ink : theme.current.muted)
                     .lineLimit(1)
-                    .padding(.horizontal, 12).frame(height: 26)
+                    .padding(.horizontal, 12).frame(height: height)
                     .background {
                         if on {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -127,6 +129,8 @@ struct SearchField: View {
     @Environment(ThemeStore.self) var theme
     @Binding var text: String
     var prompt = L("common.search")
+    /// Ширина по умолчанию — для шапки страницы; в строке фильтров поле тянется (.infinity)
+    var maxWidth: CGFloat = 200
     @FocusState private var focused: Bool
     var body: some View {
         HStack(spacing: 7) {
@@ -146,7 +150,7 @@ struct SearchField: View {
             }
         }
         .inputChrome(theme.current)
-        .frame(minWidth: 120, maxWidth: 200)
+        .frame(minWidth: 120, maxWidth: maxWidth)
     }
 }
 
@@ -215,6 +219,8 @@ struct MenuSelect<T: Hashable>: View {
     }
 }
 
+/// Поле JSON. Без системной полосы прокрутки: она занимает место справа и сдвигает кнопку «Скопировать»;
+/// прокрутка колёсиком и трекпадом остаётся
 struct JSONEditor: View {
     @Environment(ThemeStore.self) var theme
     @Binding var text: String
@@ -225,15 +231,25 @@ struct JSONEditor: View {
         return (try? JSONSerialization.jsonObject(with: d)) is [String: Any]
     }
 
+    @State private var copied = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             TextEditor(text: $text)
                 .font(.system(size: 11.5, design: .monospaced))
                 .foregroundStyle(theme.current.ink)
                 .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+                .contentMargins(.trailing, 30, for: .scrollContent)
                 .autocorrectionDisabled()
                 .padding(8)
                 .frame(height: height)
+                .overlay(alignment: .topTrailing) {
+                    IconButton(systemName: copied ? "checkmark" : "doc.on.doc", help: L("common.copy")) { copy() }
+                        .foregroundStyle(copied ? theme.current.accent : theme.current.muted)
+                        .animation(.easeOut(duration: 0.15), value: copied)
+                        .padding(.top, 4).padding(.trailing, 4)
+                }
                 .background(theme.current.canvas, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -242,6 +258,41 @@ struct JSONEditor: View {
                 Label("ds.json.invalid", systemImage: "exclamationmark.circle")
                     .font(Typo.caption).foregroundStyle(Tone.danger)
             }
+        }
+    }
+
+    /// Как у CopyField: галочка на 1,4 с — видно, что скопировано
+    private func copy() {
+        Dialog.copy(text)
+        copied = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(1400))
+            copied = false
+        }
+    }
+}
+
+/// Строка-переключатель: название, пояснение под ним и тумблер справа; пока применяется — индикатор
+struct SwitchRow: View {
+    @Environment(ThemeStore.self) var theme
+    let title: String
+    var hint: String? = nil
+    @Binding var isOn: Bool
+    var busy = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Typo.label).foregroundStyle(theme.current.ink)
+                if let hint {
+                    Text(hint).font(Typo.caption).foregroundStyle(theme.current.muted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            if busy { DSSpinner(size: 12).foregroundStyle(theme.current.muted) }
+            Toggle("", isOn: $isOn).labelsHidden()
+                .accessibilityLabel(Text(verbatim: title))
+                .disabled(busy)
         }
     }
 }

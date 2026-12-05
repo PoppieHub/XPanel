@@ -18,6 +18,7 @@ extension PanelSession {
             for a in attachments.values { await a.sessionDidSignIn(self) }
             await refreshAll()
             startPolling()
+            scanners.start()
         } catch let e as PanelAPI.Failure where e == .notFound || (e == .unauthorized && server.panelAuth == .password) {
             if await pathDetectedOverSSH() { return }
             phase = .failed(L("errors.panelNotFound \(server.panelURL.absoluteString)"))

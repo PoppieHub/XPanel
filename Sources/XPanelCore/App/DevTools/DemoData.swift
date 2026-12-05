@@ -89,6 +89,7 @@ extension PanelSession {
             })
         remote = { _ in ProcResult(code: 0, out: "") }
         previewAccessLogOff = true
+        loadScannersPreview()
         if ProcessInfo.processInfo.environment["XPANEL_DEMO"] == "overflow" {
             s.cpu = 100; s.memCur = s.memTotal; s.diskCur = s.diskTotal * 0.999; s.sent = 9.8e15; s.recv = 1.2e16
             s.xrayState = .stopped;

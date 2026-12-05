@@ -17,6 +17,10 @@ enum ControlMethod: String, CaseIterable, Sendable {
     case deleteClient = "delete_client"
     case restartXray = "restart_xray"
     case stopXray = "stop_xray"
+    case scannerStatus = "scanner_status"
+    case scannerInstall = "scanner_install"
+    case scannerSet = "scanner_set"
+    case scannerUninstall = "scanner_uninstall"
 }
 
 /// Управление для ИИ: запрос из сокета → действие с сессией панели (docs/CONTROL.md)
@@ -81,6 +85,10 @@ final class ControlAPI {
         case .deleteClient: return try await deleteClient(p)
         case .restartXray: return try await xray(p, stop: false)
         case .stopXray: return try await xray(p, stop: true)
+        case .scannerStatus: return try await scannerStatus(p)
+        case .scannerInstall: return try await scannerInstall(p)
+        case .scannerSet: return try await scannerSet(p)
+        case .scannerUninstall: return try await scannerUninstall(p)
         }
     }
 

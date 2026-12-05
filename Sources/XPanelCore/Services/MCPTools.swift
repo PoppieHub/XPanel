@@ -30,6 +30,15 @@ struct MCPTool {
             method: .deleteClient, description: "Delete a client after confirmation in the XPanel window.", required: ["server", "email"]),
         Self(method: .restartXray, description: "Restart Xray on a connected server."),
         Self(method: .stopXray, description: "Stop Xray after confirmation in the XPanel window."),
+        Self(
+            method: .scannerStatus,
+            description: "Read the scanner agent state, its mode and recent scanner visits (RKN, government, internet scanners).",
+            readOnly: true),
+        Self(method: .scannerInstall, description: "Install or update the scanner agent on a connected server."),
+        Self(
+            method: .scannerSet, description: "Turn the scanner monitor on or off and choose what scanners see: record, protect or strict.",
+            optional: ["enabled", "mode"]),
+        Self(method: .scannerUninstall, description: "Remove the scanner agent after confirmation in the XPanel window."),
     ]
 
     var definition: [String: Any] {
@@ -56,6 +65,7 @@ struct MCPTool {
         switch key {
         case "server": return ["type": "string", "description": "XPanel server ID or name."]
         case "auth": return ["type": "string", "enum": ["key", "password"]]
+        case "mode": return ["type": "string", "enum": ["record", "protect", "strict"]]
         case "people": return ["type": "array", "minItems": 1, "items": ["type": "string"]]
         case "ssh_port", "panel_port": return ["type": "integer", "minimum": 1, "maximum": 65_535]
         case "days": return ["type": "integer", "minimum": 0, "maximum": Renewal.maxDays]
