@@ -16,7 +16,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: Tools/scanwatch/go.mod
+          cache: false
       - run: ./test.sh --fast
+      - name: Scanner agent tests
+        working-directory: Tools/scanwatch
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
       - name: Build installer for testing
         env:
           XPANEL_ADHOC_SIGN: '1'
@@ -45,6 +55,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: Tools/scanwatch/go.mod
+          cache: false
       - name: Build, sign and publish release
         env:
           GH_TOKEN: ${{ github.token }}
